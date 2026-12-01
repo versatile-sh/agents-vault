@@ -1,0 +1,74 @@
+crates/core/src/status.rs
+  s_7b08012788dd86::t_7d8dd0021f94b6 60
+  s_7b08012788dd86::t_a6772219b7b4ae 95-101
+  s_7b08012788dd86::t_08ee88957d1752 94
+app/ui/style.css
+  s_7b08012788dd86::t_2cf464ed91af91 483-484
+crates/core/Cargo.toml
+  s_7b08012788dd86::t_7d8dd0021f94b6 16
+crates/core/src/launch.rs
+  s_7b08012788dd86::t_49c820f0c23404 325-328,333,337-338
+  s_7b08012788dd86::t_1aa0bc896a6e96 329-332,334-336
+  s_7b08012788dd86::t_a6772219b7b4ae 41-48,90-92,121-123,182-186,221
+crates/core/src/machine.rs
+  s_7b08012788dd86::t_ca0723ea31ddee 12-17
+crates/core/src/ledger.rs
+  s_7b08012788dd86::t_1aa0bc896a6e96 276-281,283-295
+  s_7b08012788dd86::t_49c820f0c23404 108,271-275,282,296-298
+  s_7b08012788dd86::t_a6772219b7b4ae 56-58,103-107
+  s_7b08012788dd86::t_f28aca5e020716 114-117
+crates/core/src/login.rs
+  s_7b08012788dd86::t_a6772219b7b4ae 39
+crates/core/src/limits.rs
+  s_7b08012788dd86::t_a6772219b7b4ae 145
+crates/core/src/models.rs
+  s_7b08012788dd86::t_2cf464ed91af91 116,124-125,219,278-279,286
+  s_7b08012788dd86::t_ca0723ea31ddee 176-178
+  s_7b08012788dd86::t_18b64b692aa28a 117-123,280-285
+  s_7b08012788dd86::t_a6772219b7b4ae 212-218,220-224,240
+  s_7b08012788dd86::t_73d605a6c0cdd2 287-288
+crates/cli/src/main.rs
+  s_7b08012788dd86::t_a6772219b7b4ae 376
+app/src-tauri/src/main.rs
+  s_7b08012788dd86::t_ca0723ea31ddee 500-503,513-516,520-525,535-541,579-583,614-620
+  s_7b08012788dd86::t_f28aca5e020716 724-776
+  s_7b08012788dd86::t_fdd657f61e3edc 504-512,526-528,531-534,542,548-551,553,556-565,578,584-586,589-591,612-613,621,700
+  s_7b08012788dd86::t_7ffcc4bacb24a2 543-547,554-555,777
+app/ui/app.js
+  s_7b08012788dd86::t_8b5382d2bc6779 18,22-24,160,162-164,237,321-328
+  s_7b08012788dd86::t_2e0f5abe113956 330
+  s_7b08012788dd86::t_70869efad85f34 161
+README.md
+  s_7b08012788dd86::t_2cf464ed91af91 97,108
+  s_7b08012788dd86::t_2b7f61ded4f5ea 109
+app/ui/index.html
+  s_7b08012788dd86::t_8b5382d2bc6779 21,67
+  s_7b08012788dd86::t_2e0f5abe113956 74
+crates/core/src/claude.rs
+  s_7b08012788dd86::t_2cf464ed91af91 61,288-293,302-308
+  s_7b08012788dd86::t_ca0723ea31ddee 63-65,76-77,87-88
+  s_7b08012788dd86::t_18b64b692aa28a 294-301
+  s_7b08012788dd86::t_4d46219d88748f 31,75,78
+  s_7b08012788dd86::t_7d8dd0021f94b6 27-30,44-60,62,66-74,79-83,95
+crates/core/src/model.rs
+  s_7b08012788dd86::t_a6772219b7b4ae 14,24,34,45,63,72,85,372-373,388,433,443
+  s_7b08012788dd86::t_ca0723ea31ddee 86-88
+Cargo.lock
+  s_7b08012788dd86::t_56076142215825 4839
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "439099682702ee3b43ef1e066a06c15164509e89",
+  "prompts": {},
+  "sessions": {
+    "s_7b08012788dd86": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a233ba-e5c8-7080-9230-ec3acb297f1a",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "gtkatakura <gt.katakura@gmail.com>"
+    }
+  }
+}
