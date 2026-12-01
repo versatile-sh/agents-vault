@@ -113,6 +113,16 @@ fn parse_grok(output: &str) -> Vec<ModelOption> {
         .collect()
 }
 
+fn parse_antigravity(output: &str) -> Vec<ModelOption> {
+    output
+        .lines()
+        .filter_map(|line| {
+            let (id, label) = line.split_once('\t')?;
+            (!id.is_empty() && !label.is_empty()).then(|| option(id, label))
+        })
+        .collect()
+}
+
 fn parse_listing(payload: &Value) -> Vec<ModelOption> {
     let entries = payload
         .get("data")
@@ -163,6 +173,9 @@ pub fn remote(
             &[("Authorization", &authorization)],
         )?,
         Harness::Grok => bail!("Grok lists its own models"),
+        Harness::Antigravity => {
+            bail!("Antigravity lists its own models; adopt the native Google login")
+        }
     };
     let models = parse_listing(&payload);
     if models.is_empty() {
@@ -196,6 +209,19 @@ pub fn for_account(store: &Store, account: &Account) -> Result<Vec<ModelOption>>
                 &proc::run(command, Duration::from_secs(60))?.stdout,
             ))
         }
+        (_, Harness::Antigravity) => {
+            let mut command = harness_command(store, account)?;
+            command.arg("models");
+            let output = proc::run(command, Duration::from_secs(60))?;
+            if !output.success {
+                bail!("Antigravity could not list models; run `agy` to sign in, then refresh");
+            }
+            let models = parse_antigravity(&output.stdout);
+            if models.is_empty() {
+                bail!("Antigravity returned no models; run `agy` to check the Google login");
+            }
+            Ok(models)
+        }
         (Auth::ApiKey { base_url, bearer }, harness) => {
             let key = secrets::get(&account.id)?
                 .ok_or_else(|| anyhow::anyhow!("no API key saved for this account"))?;
@@ -211,7 +237,7 @@ pub fn for_harness(store: &Store, harness: Harness) -> Result<Vec<ModelOption>> 
     account.home = harness.native_home();
     match harness {
         Harness::Claude => Ok(claude_aliases()),
-        Harness::Codex | Harness::Grok => for_account(store, &account),
+        Harness::Codex | Harness::Grok | Harness::Antigravity => for_account(store, &account),
     }
 }
 
@@ -247,6 +273,17 @@ mod tests {
                 option("grok-4.5", "grok-4.5")
             ]
         );
+    }
+
+    #[test]
+    fn reads_antigravity_model_names_and_ignores_diagnostics() {
+        assert_eq!(
+            parse_antigravity(
+                "Fetching available models...\ngemini-pro\tGemini Pro\n\tMissing ID\nbroken\n"
+            ),
+            vec![option("gemini-pro", "Gemini Pro")]
+        );
+        assert!(parse_antigravity("Please sign in").is_empty());
     }
 
     #[test]

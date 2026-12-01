@@ -38,6 +38,14 @@ pub fn scrubbed(key: &str) -> bool {
                 | "GROK_CODE_XAI_API_KEY"
                 | "OPENAI_API_KEY"
                 | "OPENAI_BASE_URL"
+                | "GEMINI_API_KEY"
+                | "GOOGLE_API_KEY"
+                | "GEMINI_HOME"
+                | "ANTIGRAVITY_GEMINI_DIR"
+                | "ANTIGRAVITY_APP_DATA_DIR"
+                | "ANTIGRAVITY_CREDENTIAL_SCOPE"
+                | "GOOGLE_APPLICATION_CREDENTIALS"
+                | "GOOGLE_GENAI_USE_VERTEXAI"
                 | KEY_ENV
         )
 }
@@ -79,6 +87,9 @@ fn clean(program: &Path, env: &BTreeMap<String, String>) -> Command {
 
 /// Harness command bound to the account home, for login, status and probes.
 pub fn harness_command(store: &Store, account: &Account) -> Result<Command> {
+    if account.harness == Harness::Antigravity && (!account.native_home || !account.is_login()) {
+        bail!("Antigravity only supports the native shared Google login; adopt ~/.gemini first");
+    }
     store.ensure_home(account)?;
     let mut command = clean(&program(account.harness)?, &home_env(store, account));
     command.args(isolation_args(account));
@@ -107,6 +118,9 @@ pub fn plan(
     extra: &[String],
 ) -> Result<Launch> {
     account.validate()?;
+    if account.harness == Harness::Antigravity && (!account.native_home || !account.is_login()) {
+        bail!("Antigravity only supports the native shared Google login; adopt ~/.gemini first");
+    }
     store.ensure_home(account)?;
     let mut env = home_env(store, account);
     let mut args = isolation_args(account);
@@ -165,6 +179,11 @@ pub fn plan(
             }
         }
         (Harness::Grok, _) => {}
+        (Harness::Antigravity, _) => {
+            if let Some(model) = &account.model {
+                args.extend(["--model".to_string(), model.clone()]);
+            }
+        }
     }
     if account.harness == Harness::Grok {
         if let Auth::ApiKey { .. } = &account.auth {
@@ -199,7 +218,7 @@ pub fn provider_account(
     let url = match harness {
         Harness::Claude => provider.anthropic_url.clone(),
         Harness::Codex => provider.openai_url.clone(),
-        Harness::Grok => None,
+        Harness::Grok | Harness::Antigravity => None,
     };
     let Some(url) = url else {
         bail!(
@@ -302,6 +321,20 @@ pub fn exec(launch: &Launch) -> Result<i32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn antigravity_refuses_to_launch_an_unisolated_managed_login() {
+        let (_guard, store) = store();
+        let account = Account::new("google", Harness::Antigravity, Auth::Login).unwrap();
+        assert!(harness_command(&store, &account)
+            .unwrap_err()
+            .to_string()
+            .contains("native shared Google login"));
+        assert!(plan(&store, &account, None, Path::new("vvault"), &[])
+            .unwrap_err()
+            .to_string()
+            .contains("native shared Google login"));
+    }
 
     fn store() -> (tempfile::TempDir, Store) {
         let directory = tempfile::tempdir().unwrap();

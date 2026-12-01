@@ -24,7 +24,11 @@ pub struct Token {
 /// Reads the saved access token of a Claude Code home, if it keeps one on disk.
 pub fn token(home: &Path) -> Option<Token> {
     let raw = std::fs::read_to_string(home.join(".credentials.json")).ok()?;
-    let json: Value = serde_json::from_str(&raw).ok()?;
+    parse_token(&raw)
+}
+
+fn parse_token(raw: &str) -> Option<Token> {
+    let json: Value = serde_json::from_str(raw).ok()?;
     let login = json.get("claudeAiOauth")?;
     let access = login
         .get("accessToken")?
@@ -37,18 +41,58 @@ pub fn token(home: &Path) -> Option<Token> {
     })
 }
 
+#[cfg(target_os = "macos")]
+fn keychain_service(home: &Path, native: bool) -> String {
+    use sha2::{Digest, Sha256};
+    let suffix = if native {
+        String::new()
+    } else {
+        format!("-{:x}", Sha256::digest(home.to_string_lossy().as_bytes()))[..9].to_string()
+    };
+    format!("Claude Code-credentials{suffix}")
+}
+
+/// Reads this account's credentials where Claude Code saved them, without copying them.
+pub fn account_token(store: &Store, account: &Account) -> Option<Token> {
+    let home = store.home(account);
+    let disk = token(&home);
+    #[cfg(target_os = "macos")]
+    {
+        let user = std::env::var("USER").unwrap_or_else(|_| "claude-code-user".into());
+        let user = if !user.is_empty()
+            && user
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
+        {
+            user.as_str()
+        } else {
+            "claude-code-user"
+        };
+        let saved = keyring::Entry::new(&keychain_service(&home, account.native_home), user)
+            .ok()
+            .and_then(|entry| entry.get_password().ok())
+            .and_then(|raw| parse_token(&raw));
+        [disk, saved]
+            .into_iter()
+            .flatten()
+            .max_by_key(|token| token.expires_at)
+    }
+    #[cfg(not(target_os = "macos"))]
+    disk
+}
+
 /// Token that is still valid, asking Claude Code to renew its own session first when it lapsed.
 pub fn fresh_token(store: &Store, account: &Account) -> Result<Token> {
-    let home = store.home(account);
     let live = |token: &Token| token.expires_at == 0 || token.expires_at > now() + 60;
-    let saved = token(&home).context("Claude Code keeps no sign-in on disk for this account")?;
+    let saved = account_token(store, account)
+        .context("Claude Code has no readable sign-in for this account")?;
     if live(&saved) {
         return Ok(saved);
     }
     let mut command = harness_command(store, account)?;
     command.args(["auth", "status"]);
     proc::run(command, Duration::from_secs(120))?;
-    token(&home)
+    account_token(store, account)
         .filter(live)
         .context("the sign-in expired; sign in again")
 }
@@ -240,5 +284,26 @@ mod tests {
             (saved.access.as_str(), saved.expires_at),
             ("abc", 1_700_000_000)
         );
+    }
+
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn matches_claude_keychain_names_without_crossing_profile_boundaries() {
+        let home = Path::new("/tmp/work-profile");
+        assert_eq!(keychain_service(home, true), "Claude Code-credentials");
+        assert_eq!(
+            keychain_service(home, false),
+            "Claude Code-credentials-daf0411e"
+        );
+        assert_ne!(
+            keychain_service(home, false),
+            keychain_service(Path::new("/tmp/other-profile"), false)
+        );
+    }
+
+    #[test]
+    fn ignores_unreadable_or_empty_keychain_credentials() {
+        assert!(parse_token("not json").is_none());
+        assert!(parse_token(r#"{"claudeAiOauth":{"accessToken":""}}"#).is_none());
     }
 }

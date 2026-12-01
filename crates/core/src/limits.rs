@@ -142,7 +142,7 @@ pub fn current(store: &Store, account: &Account, max_age: i64) -> Option<Limits>
     let probed = match account.harness {
         Harness::Claude => probe_claude(store, account),
         Harness::Codex => probe_codex(store, account),
-        Harness::Grok => return None,
+        Harness::Grok | Harness::Antigravity => return None,
     };
     probed.ok().or(cached)
 }

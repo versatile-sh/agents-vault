@@ -373,6 +373,7 @@ fn login(store: &Store, key: &str) -> Result<()> {
     match account.harness {
         Harness::Claude => command.args(["auth", "login"]),
         Harness::Codex | Harness::Grok => command.arg("login"),
+        Harness::Antigravity => command.args(["acp", "--login"]),
     };
     let finished = command
         .status()

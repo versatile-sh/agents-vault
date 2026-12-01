@@ -15,12 +15,13 @@ const TABS = {
   claude: { name: "Claude Code", unit: "account", add: "Add account", title: "No Claude Code accounts yet", text: "Each account lives in its own isolated home, so one session never signs another out." },
   codex: { name: "Codex", unit: "account", add: "Add account", title: "No Codex accounts yet", text: "Each account lives in its own isolated home, so one session never signs another out." },
   grok: { name: "Grok", unit: "account", add: "Add account", title: "No Grok accounts yet", text: "Each account lives in its own isolated home, so one session never signs another out." },
+  antigravity: { name: "Antigravity", unit: "account", add: "Use existing login", title: "Connect Antigravity", text: "Track the Google login already used by agy. Antigravity shares this login with its other local interfaces; separate Google profiles are not supported yet." },
   keys: { name: "API keys", unit: "key", add: "Add API key", title: "No API keys yet", text: "Keep one key per provider or router and open it in Claude Code, Codex or any other tool." },
 };
 const MORE_ICON = "M5 12h.01M12 12h.01M19 12h.01";
-const TOOL_NAMES = { claude: "Claude Code", codex: "Codex", grok: "Grok" };
-const BADGES = { claude: "CC", codex: "CX", grok: "GK" };
-const MODEL_SOURCES = { claude: "Claude Code models", codex: "from your Codex account", grok: "from the Grok CLI" };
+const TOOL_NAMES = { claude: "Claude Code", codex: "Codex", grok: "Grok", antigravity: "Antigravity" };
+const BADGES = { claude: "CC", codex: "CX", grok: "GK", antigravity: "AG" };
+const MODEL_SOURCES = { claude: "Claude Code models", codex: "from your Codex account", grok: "from the Grok CLI", antigravity: "from your Antigravity login" };
 
 let tab = "claude";
 let rows = [];
@@ -156,7 +157,11 @@ function meters(row) {
   if (limits.session) items.push(meter("5h", "5-hour limit used", limits.session));
   if (limits.weekly) items.push(meter("7d", "Weekly limit used", limits.weekly));
   if (items.length) return items;
-  const text = row.auth.kind === "api_key" ? money(row.balance) || "Pay as you go" : "Limits appear after sign-in";
+  const text = row.auth.kind === "api_key" ? money(row.balance) || "Pay as you go"
+    : row.harness === "antigravity" ? "Usage limits are not supported for Antigravity yet"
+    : row.harness === "grok" ? "Usage limits are not available for Grok"
+    : row.status?.logged_in ? "Usage unavailable. Refresh to retry."
+    : row.status ? "Sign in to load usage limits" : "Session has not been checked yet";
   return [element("span", { class: "plain", text })];
 }
 
@@ -229,7 +234,7 @@ function providerRow(provider) {
 
 function render() {
   const visible = rows.filter((row) => row.harness === tab);
-  const counts = { claude: 0, codex: 0, grok: 0, keys: providers.length };
+  const counts = { claude: 0, codex: 0, grok: 0, antigravity: 0, keys: providers.length };
   for (const row of rows) counts[row.harness] += 1;
   for (const button of document.querySelectorAll("[data-tab]")) {
     button.setAttribute("aria-selected", String(button.dataset.tab === tab));
@@ -313,8 +318,16 @@ function openAdd() {
   if (tab === "keys") return editProvider(null);
   const form = byId("add-form");
   form.reset();
+  const antigravity = tab === "antigravity";
+  for (const input of form.querySelectorAll('input[name="mode"]')) {
+    input.closest("label").hidden = antigravity && input.value !== "adopt";
+    input.disabled = antigravity && input.value !== "adopt";
+  }
+  if (antigravity) form.elements.mode.value = "adopt";
+  form.elements.dir.disabled = antigravity;
+  byId("antigravity-note").hidden = !antigravity;
   showMode();
-  byId("add-title").textContent = `Add a ${TOOL_NAMES[tab]} account`;
+  byId("add-title").textContent = antigravity ? "Connect Antigravity" : `Add a ${TOOL_NAMES[tab]} account`;
   form.querySelector(".error").textContent = "";
   dialogs.add.showModal();
   form.elements.label.focus();

@@ -57,7 +57,7 @@ fn parse_codex(reply: &Value) -> Status {
 }
 
 fn claude_plan(store: &Store, account: &Account) -> Option<String> {
-    let token = claude::token(&store.home(account))?;
+    let token = claude::account_token(store, account)?;
     claude::plan(&token.access).ok().flatten()
 }
 
@@ -88,6 +88,14 @@ pub fn check(store: &Store, account: &Account) -> Result<Status> {
             let output = proc::run(command, Duration::from_secs(60))?;
             Status {
                 logged_in: output.success && !output.stdout.contains("not authenticated"),
+                checked_at: now(),
+                ..Status::default()
+            }
+        }
+        Harness::Antigravity => {
+            let models = crate::models::for_account(store, account)?;
+            Status {
+                logged_in: !models.is_empty(),
                 checked_at: now(),
                 ..Status::default()
             }

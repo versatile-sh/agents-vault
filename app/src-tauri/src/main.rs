@@ -497,24 +497,72 @@ fn open_provider(store: State<Store>, id: String, tool: Tool, model: Option<Stri
 }
 
 fn meter(name: &str, window: &Option<Window>) -> Option<String> {
-    window
-        .as_ref()
-        .map(|window| format!("{name} {:.0}%", window.percent))
+    window.as_ref().map(|window| {
+        let reset = window
+            .resets_at
+            .map(|at| {
+                let minutes = (at - vvault_core::store::now()).max(0) / 60;
+                let duration = if minutes >= 1440 {
+                    format!("{}d {}h", minutes / 1440, minutes % 1440 / 60)
+                } else if minutes >= 60 {
+                    format!("{}h {}m", minutes / 60, minutes % 60)
+                } else {
+                    format!("{minutes}m")
+                };
+                format!(" · resets in {duration}")
+            })
+            .unwrap_or_default();
+        format!("{name}: {:.0}% used{reset}", window.percent)
+    })
 }
 
 fn tray_line(row: &Row) -> String {
-    let limits = row.limits.clone().unwrap_or_default();
-    let meters: Vec<String> = [meter("5h", &limits.session), meter("7d", &limits.weekly)]
-        .into_iter()
-        .flatten()
-        .collect();
+    format!(
+        "{}{} · {}",
+        row.account.label,
+        if row.default { " ✓" } else { "" },
+        row.account.harness.program()
+    )
+}
+
+fn tray_details(row: &Row) -> Vec<String> {
     let needs_login =
         row.account.is_login() && row.status.as_ref().is_some_and(|status| !status.logged_in);
-    match (needs_login, meters.is_empty()) {
-        (true, _) => format!("{}  ·  sign in again", row.account.label),
-        (false, true) => row.account.label.clone(),
-        (false, false) => format!("{}  ·  {}", row.account.label, meters.join("  ")),
+    if needs_login {
+        return vec!["Sign in again in Versatile Vault".into()];
     }
+    let limits = row.limits.clone().unwrap_or_default();
+    let mut details: Vec<String> = [
+        meter("5 hours", &limits.session),
+        meter("7 days", &limits.weekly),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    if details.is_empty() {
+        details.push(if row.account.harness == Harness::Antigravity {
+            "Shared Google login · usage limits unavailable".into()
+        } else if row.account.harness == Harness::Grok && row.account.is_login() {
+            "Usage limits unavailable for Grok".into()
+        } else if row.account.is_login() {
+            "Limits unavailable · open Vault for details".into()
+        } else {
+            "API key · pay as you go".into()
+        });
+    }
+    details
+}
+
+fn tray_title(rows: &[Row]) -> Option<String> {
+    rows.iter()
+        .filter(|row| !row.status.as_ref().is_some_and(|status| !status.logged_in))
+        .filter_map(|row| row.limits.as_ref())
+        .flat_map(|limits| [&limits.session, &limits.weekly])
+        .flatten()
+        .map(|window| window.percent)
+        .filter(|percent| percent.is_finite())
+        .reduce(f64::max)
+        .map(|percent| format!("{percent:.0}%"))
 }
 
 fn refresh_tray(app: &AppHandle) {
@@ -527,9 +575,19 @@ fn refresh_tray(app: &AppHandle) {
         {
             menu = menu.item(&item);
         }
-    }
-    if !rows.is_empty() {
+        for (index, detail) in tray_details(row).iter().enumerate() {
+            if let Ok(item) =
+                MenuItemBuilder::with_id(format!("detail:{}:{index}", row.account.id), detail)
+                    .enabled(false)
+                    .build(app)
+            {
+                menu = menu.item(&item);
+            }
+        }
         menu = menu.separator();
+    }
+    if rows.is_empty() {
+        menu = menu.text("show-empty", "No accounts · open Vault to add one");
     }
     let keys = store
         .load()
@@ -551,6 +609,16 @@ fn refresh_tray(app: &AppHandle) {
         .build();
     if let (Ok(menu), Some(tray)) = (built, app.tray_by_id(TRAY_ID)) {
         let _ = tray.set_menu(Some(menu));
+        let title = tray_title(&rows);
+        let _ = tray.set_title(title.as_deref());
+        let tooltip = format!(
+            "Versatile Vault · highest limit used\n{}",
+            rows.iter()
+                .map(|row| { format!("{}: {}", row.account.label, tray_details(row).join("; ")) })
+                .collect::<Vec<_>>()
+                .join("\n")
+        );
+        let _ = tray.set_tooltip(Some(tooltip));
     }
     let _ = app.emit("ledger-changed", ());
 }
@@ -629,7 +697,7 @@ fn main() {
                 .tooltip("Versatile Vault")
                 .show_menu_on_left_click(true)
                 .on_menu_event(|app, event| match event.id().as_ref() {
-                    "show" => show(app),
+                    "show" | "show-empty" => show(app),
                     "quit" => app.exit(0),
                     id => {
                         if let Some(account) = id.strip_prefix("open:") {
@@ -652,4 +720,58 @@ fn main() {
         })
         .run(tauri::generate_context!())
         .expect("failed to start Versatile Vault");
+}
+
+#[cfg(test)]
+mod tray_tests {
+    use super::*;
+    use vvault_core::{limits::Limits, Account};
+
+    fn row() -> Row {
+        Row {
+            account: Account::new("personal", Harness::Claude, Auth::Login).unwrap(),
+            limits: Some(Limits {
+                session: Some(Window {
+                    percent: 12.0,
+                    resets_at: None,
+                }),
+                weekly: Some(Window {
+                    percent: 47.0,
+                    resets_at: None,
+                }),
+                captured_at: 1,
+            }),
+            status: None,
+            balance: None,
+            default: true,
+        }
+    }
+
+    #[test]
+    fn separates_account_identity_from_both_usage_windows() {
+        let row = row();
+        assert_eq!(tray_line(&row), "personal ✓ · claude");
+        assert_eq!(
+            tray_details(&row),
+            ["5 hours: 12% used", "7 days: 47% used"]
+        );
+        assert_eq!(tray_title(&[row]), Some("47%".into()));
+    }
+
+    #[test]
+    fn unknown_limits_do_not_look_like_zero_usage() {
+        let mut row = row();
+        row.limits = None;
+        assert!(tray_details(&row)[0].contains("unavailable"));
+        assert_eq!(tray_title(&[row]), None);
+        assert_eq!(tray_title(&[]), None);
+    }
+
+    #[test]
+    fn expired_login_does_not_display_stale_usage() {
+        let mut row = row();
+        row.status = Some(status::Status::default());
+        assert_eq!(tray_details(&row), ["Sign in again in Versatile Vault"]);
+        assert_eq!(tray_title(&[row]), None);
+    }
 }
