@@ -36,6 +36,7 @@ body { padding: 7px; font: 13px/1.4 var(--sans); }
 .tray-account { border-top: 1px solid var(--tray-rule); padding: 15px 0 16px; }
 .tray-account-head { display: flex; align-items: center; gap: 9px; margin-bottom: 13px; }
 .tray-badge { display: grid; place-items: center; width: 29px; height: 29px; flex-shrink: 0; border: 1px solid var(--tray-edge); border-radius: 7px; font: 10px var(--mono); color: var(--tray-muted); }
+.tray-badge .agent-icon { width: 18px; height: 18px; color: var(--paper); }
 .tray-account-name { flex: 1; min-width: 0; }
 .tray-account-name h2 { overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .tray-account-name p { margin-top: 2px; font-size: 10px; color: var(--tray-muted); }

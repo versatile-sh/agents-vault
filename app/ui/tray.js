@@ -4,7 +4,6 @@ const content = document.getElementById("tray-content");
 const message = document.getElementById("tray-message");
 const refreshButton = document.getElementById("refresh-usage");
 const names = { claude: "Claude Code", codex: "Codex", grok: "Grok", antigravity: "Antigravity" };
-const badges = { claude: "CC", codex: "CX", grok: "GK", antigravity: "AG" };
 let refreshing = false;
 let requestedHeight = 0;
 let revision = 0;
@@ -95,7 +94,12 @@ function account(row) {
       await invoke("tray_action", { action: "hide" });
     }
   }));
-  head.append(node("span", "tray-badge", badges[row.harness] ?? "VA"), identity, open);
+  const badge = node("span", "tray-badge");
+  badge.setAttribute("aria-hidden", "true");
+  const mark = node("span", "agent-icon");
+  mark.dataset.harness = row.harness;
+  badge.append(mark);
+  head.append(badge, identity, open);
   result.append(head);
   if (needsLogin) {
     const note = node("p", "tray-unavailable", "Sign in again to update usage.");

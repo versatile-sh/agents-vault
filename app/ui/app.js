@@ -20,7 +20,6 @@ const TABS = {
 };
 const MORE_ICON = "M5 12h.01M12 12h.01M19 12h.01";
 const TOOL_NAMES = { claude: "Claude Code", codex: "Codex", grok: "Grok", antigravity: "Antigravity" };
-const BADGES = { claude: "CC", codex: "CX", grok: "GK", antigravity: "AG" };
 const MODEL_SOURCES = { claude: "Claude Code models", codex: "from your Codex account", grok: "from the Grok CLI", antigravity: "from your Antigravity login" };
 
 let tab = "claude";
@@ -175,7 +174,9 @@ function accountRow(row) {
   const info = subtitle(row);
   const command = row.harness;
   const head = element("div", { class: "head" }, [
-    element("span", { class: "badge", text: BADGES[row.harness] }),
+    element("span", { class: "badge agent-badge", "aria-hidden": "true" }, [
+      element("span", { class: "agent-icon", "data-harness": row.harness }),
+    ]),
     element("span", { class: "who" }, [
       element("strong", { text: row.label }),
       element("span", { text: info.text, class: info.alert ? "alert" : "" }),
