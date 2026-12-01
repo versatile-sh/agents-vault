@@ -105,7 +105,7 @@ vvault default work                   # plain `claude` now means the work accoun
 
 More: [Using vvault](docs/usage.md).
 
-Antigravity support uses the existing `agy` login in `~/.gemini` and lists models through `agy models`. Its Google login is shared across local Antigravity interfaces. Separate Google profiles and usage limits are not supported; Vault refuses a custom Antigravity home instead of claiming it isolates credentials. Run `agy` to sign in before adopting the native profile.
+Antigravity support uses the existing `agy` login in `~/.gemini`, lists models through `agy models`, and reads grouped 5-hour and weekly quotas through the CLI's built-in `/usage` command in JSON print mode. The app shows each model group's consumed percentage; summary windows use the highest consumed percentage across groups. Its Google login is shared across local Antigravity interfaces. Separate Google profiles are not supported; Vault refuses a custom Antigravity home instead of claiming it isolates credentials. Run `agy` to sign in before adopting the native profile. This integration was verified with `agy` 1.5.18.
 
 <a id="configuration"></a>
 

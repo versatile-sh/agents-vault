@@ -495,3 +495,7 @@ summary:hover { color: var(--paper); }
   * { animation: none !important; transition: none !important; }
 }
 .provider > .more { align-self: start; margin-top: 3px; }
+
+.quota-group { grid-column: 1 / -1; }
+.quota-group-name { margin-bottom: 8px; color: var(--muted); font-size: 11px; }
+.quota-group-meters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }

@@ -153,12 +153,18 @@ function subtitle(row) {
 
 function meters(row) {
   const limits = row.limits ?? {};
+  if (limits.groups?.length) return limits.groups.map((group) => {
+    const meters = [group.session ? meter("5h", "5-hour limit used", group.session) : null,
+      group.weekly ? meter("7d", "Weekly limit used", group.weekly) : null].filter(Boolean);
+    return element("div", { class: "quota-group" }, [element("p", { class: "quota-group-name", text: group.name }),
+      element("div", { class: "quota-group-meters" }, meters)]);
+  });
   const items = [];
   if (limits.session) items.push(meter("5h", "5-hour limit used", limits.session));
   if (limits.weekly) items.push(meter("7d", "Weekly limit used", limits.weekly));
   if (items.length) return items;
   const text = row.auth.kind === "api_key" ? money(row.balance) || "Pay as you go"
-    : row.harness === "antigravity" ? "Usage limits are not supported for Antigravity yet"
+    : row.harness === "antigravity" ? "Usage unavailable. Refresh to retry."
     : row.harness === "grok" ? "Usage limits are not available for Grok"
     : row.status?.logged_in ? "Usage unavailable. Refresh to retry."
     : row.status ? "Sign in to load usage limits" : "Session has not been checked yet";
@@ -630,6 +636,7 @@ document.addEventListener("pointerdown", () => {
   document.documentElement.dataset.input = "pointer";
 });
 listen("ledger-changed", () => load());
+listen("show-settings", () => byId("open-settings").click());
 listen("login-finished", (event) => {
   const { id, label, ok } = event.payload;
   if (signingIn === id) {

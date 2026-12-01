@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod tray;
+
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -7,7 +9,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
-use tauri::tray::TrayIconBuilder;
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 use vvault_core::ledger::{self, clearable, NewAccount, ProviderRow, Row};
 use vvault_core::limits::Window;
@@ -663,6 +665,7 @@ fn main() {
     tauri::Builder::default()
         .manage(store)
         .manage(Logins::default())
+        .manage(tray::PanelState::default())
         .invoke_handler(tauri::generate_handler![
             accounts,
             open_account,
@@ -687,15 +690,34 @@ fn main() {
             add_provider,
             update_provider,
             remove_provider,
-            open_provider
+            open_provider,
+            tray::tray_snapshot,
+            tray::tray_action,
+            tray::tray_resize
         ])
         .setup(|app| {
+            #[cfg(target_os = "macos")]
+            tray::setup(app.handle())?;
             let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?;
             TrayIconBuilder::with_id(TRAY_ID)
                 .icon(icon)
                 .icon_as_template(true)
                 .tooltip("Versatile Vault")
-                .show_menu_on_left_click(true)
+                .show_menu_on_left_click(!cfg!(target_os = "macos"))
+                .on_tray_icon_event(|tray, event| {
+                    if cfg!(target_os = "macos") {
+                        if let TrayIconEvent::Click {
+                            button: MouseButton::Left,
+                            button_state: MouseButtonState::Up,
+                            rect,
+                            position,
+                            ..
+                        } = event
+                        {
+                            let _ = crate::tray::toggle(tray.app_handle(), rect, position);
+                        }
+                    }
+                })
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "show" | "show-empty" => show(app),
                     "quit" => app.exit(0),
@@ -713,6 +735,9 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if window.label() == "tray" && matches!(event, WindowEvent::Focused(false)) {
+                tray::blurred(window.app_handle());
+            }
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let _ = window.hide();
@@ -740,6 +765,7 @@ mod tray_tests {
                     resets_at: None,
                 }),
                 captured_at: 1,
+                groups: Vec::new(),
             }),
             status: None,
             balance: None,

@@ -11,3 +11,7 @@
 | Clear text is refused | A custom endpoint must be `https://`; plain `http://` is accepted only for localhost. |
 
 The ledger (`ledger.json`) holds labels, models and folder paths. It is created readable only by you.
+
+## Claude Code on macOS
+
+Usage and plan requests may read one exact Claude Code Keychain item for the selected account. Only the access token and expiry are extracted; Vault never enumerates, writes, deletes, or changes access to Claude entries. See [the Keychain read boundary](macos-keychain.md) for selectors, allowed fields and destinations, fallback behavior, limitations, and the review checklist.
