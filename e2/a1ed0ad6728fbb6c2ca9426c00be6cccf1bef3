@@ -1,0 +1,39 @@
+app/ui/tray.css
+  s_7b08012788dd86::t_a12dabf2d3ccea 39
+app/ui/icons/grok.svg
+  s_7b08012788dd86::t_3fdc5fe91951cb 1
+app/ui/icons/codex.svg
+  s_7b08012788dd86::t_3fdc5fe91951cb 1
+app/ui/app.js
+  s_7b08012788dd86::t_a12dabf2d3ccea 177-179
+app/ui/icons/antigravity.svg
+  s_7b08012788dd86::t_c542fa3bbbfc4b 1
+app/ui/icons/claude.svg
+  s_7b08012788dd86::t_3fdc5fe91951cb 1
+app/ui/icons/NOTICE.md
+  s_7b08012788dd86::t_c542fa3bbbfc4b 1-7
+app/ui/icons/LICENSE.lobe-icons
+  s_7b08012788dd86::t_c542fa3bbbfc4b 1-21
+NOTICE
+  s_7b08012788dd86::t_a12dabf2d3ccea 14-17
+app/ui/style.css
+  s_7b08012788dd86::t_a12dabf2d3ccea 502-508
+app/ui/tray.js
+  s_7b08012788dd86::t_a12dabf2d3ccea 97-102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e2a1ed0ad6728fbb6c2ca9426c00be6cccf1bef3",
+  "prompts": {},
+  "sessions": {
+    "s_7b08012788dd86": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a233ba-e5c8-7080-9230-ec3acb297f1a",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "gtkatakura <gt.katakura@gmail.com>"
+    }
+  }
+}
