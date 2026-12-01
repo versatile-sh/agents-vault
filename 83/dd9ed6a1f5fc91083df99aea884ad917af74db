@@ -1,0 +1,19 @@
+docs/screenshots/pr-15/README.md
+  s_7b08012788dd86::t_bc01e587cd2810 1-23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "83dd9ed6a1f5fc91083df99aea884ad917af74db",
+  "prompts": {},
+  "sessions": {
+    "s_7b08012788dd86": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a233ba-e5c8-7080-9230-ec3acb297f1a",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "gtkatakura <gt.katakura@gmail.com>"
+    }
+  }
+}
