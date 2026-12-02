@@ -81,10 +81,13 @@ Files you already have inside a profile are never replaced.
 | Claude Code sign-in | Anthropic's account endpoints, plus the `rate_limits` field Claude Code sends to its status line during a session | Right after sign-in, then at most once a minute |
 | Codex sign-in | The Codex CLI's own `account/read` and `account/rateLimits/read` requests | Right after sign-in, then at most once a minute |
 | Grok sign-in | Session state only; the Grok CLI does not report limits | — |
+| Antigravity sign-in | `agy --print /usage --output-format json`, preserving independent model groups | At most once a minute |
 | OpenRouter and DeepSeek keys | The provider's key or balance request | At most every two minutes |
 | Other API keys | None | — |
 
-On macOS Claude Code keeps its sign-in in the Keychain rather than on disk, so Claude limits there come only from the status line.
+On macOS, Vault can read the selected Claude account's exact Keychain entry to request usage directly. It extracts only the access token and expiry, keeps them in memory, and never searches other entries or writes Claude credentials. See [the Keychain read boundary](macos-keychain.md) for the full security contract.
+
+Antigravity reports remaining fractions. Vault converts them to percentages used (`100 × (1 − remaining_fraction)`) and preserves each group's 5-hour and weekly windows. Summary percentages take the busiest group per window; they do not add independent quotas. Authentication and network requests stay inside the official `agy` process. Vault does not read Google's Keychain entries. The built-in `/usage` command returns quota data without generating model tokens; an ordinary agent response is not accepted as quota data.
 
 Versatile Vault adds its status line through `--settings` at launch, so your `settings.json` is not modified. If you already have a status line, it keeps running and its output is what you see.
 
@@ -118,3 +121,9 @@ vvault keepalive        # exit code 1 when an account needs a new sign-in
 vvault list --json
 vvault waybar           # {"text": "37%", "tooltip": "…", "class": "ok|warning|critical"}
 ```
+
+## macOS menu bar
+
+Left-click the Vault status icon to open a compact usage panel. It shows each account, its plan when known, consumed percentages, reset times and a terminal action. Antigravity quotas stay separated by model group.
+
+The panel opens from cached observations immediately. Refresh requests current provider data; stale observations remain labelled as cached. Escape, a second status-icon click, or clicking outside closes the panel. Open Vault and Settings lead to the existing main window. Right-click keeps the native menu available.

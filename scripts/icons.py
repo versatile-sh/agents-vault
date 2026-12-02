@@ -20,7 +20,8 @@ def rounded(x, y, half, radius):
 
 
 def pixel(x, y, size, tray):
-    scale = size / 64
+    # macOS fits the full tray image into 18 points; keep the visible mark near 16.
+    scale = size / (42 if tray else 64)
     cx, cy = (x + 0.5 - size / 2) / scale, (y + 0.5 - size / 2) / scale
     r = math.hypot(cx, cy)
     ring = coverage((abs(r - 15) - 3.2) * scale)

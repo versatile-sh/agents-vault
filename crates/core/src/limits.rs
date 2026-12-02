@@ -23,12 +23,38 @@ pub struct Limits {
     pub session: Option<Window>,
     pub weekly: Option<Window>,
     pub captured_at: i64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<Group>,
+}
+
+/// Independent model-family quotas, with the same used-percentage semantics as other limits.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Group {
+    pub name: String,
+    pub session: Option<Window>,
+    pub weekly: Option<Window>,
+}
+
+fn busiest<'a>(windows: impl Iterator<Item = &'a Option<Window>>) -> Option<Window> {
+    windows
+        .flatten()
+        .filter(|window| window.percent.is_finite())
+        .max_by(|a, b| a.percent.total_cmp(&b.percent))
+        .cloned()
 }
 
 impl Limits {
     /// Zeroes every window whose reset time has already passed.
     pub fn settled(mut self, now: i64) -> Self {
-        for window in [&mut self.session, &mut self.weekly].into_iter().flatten() {
+        let group_windows = self
+            .groups
+            .iter_mut()
+            .flat_map(|group| [&mut group.session, &mut group.weekly]);
+        for window in [&mut self.session, &mut self.weekly]
+            .into_iter()
+            .chain(group_windows)
+            .flatten()
+        {
             if window.resets_at.is_some_and(|at| at <= now) {
                 *window = Window {
                     percent: 0.0,
@@ -36,7 +62,16 @@ impl Limits {
                 };
             }
         }
+        self.summarize_groups();
         self
+    }
+
+    /// Summary windows are the highest used percentage across the model groups, never a sum.
+    pub fn summarize_groups(&mut self) {
+        if !self.groups.is_empty() {
+            self.session = busiest(self.groups.iter().map(|group| &group.session));
+            self.weekly = busiest(self.groups.iter().map(|group| &group.weekly));
+        }
     }
 }
 
@@ -76,6 +111,7 @@ pub fn capture_claude(store: &Store, id: &str, input: &Value) -> Result<Option<L
         session: session.or(previous.session),
         weekly: weekly.or(previous.weekly),
         captured_at: now(),
+        groups: Vec::new(),
     };
     save(store, id, &limits)?;
     Ok(Some(limits))
@@ -142,6 +178,10 @@ pub fn current(store: &Store, account: &Account, max_age: i64) -> Option<Limits>
     let probed = match account.harness {
         Harness::Claude => probe_claude(store, account),
         Harness::Codex => probe_codex(store, account),
+        Harness::Antigravity => crate::antigravity::usage(store, account).and_then(|limits| {
+            save(store, &account.id, &limits)?;
+            Ok(limits)
+        }),
         Harness::Grok => return None,
     };
     probed.ok().or(cached)
@@ -216,6 +256,7 @@ mod tests {
                 resets_at: Some(300),
             }),
             captured_at: 50,
+            groups: Vec::new(),
         }
         .settled(200);
         assert_eq!(

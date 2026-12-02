@@ -18,6 +18,7 @@
       <button type="button" role="tab" data-tab="claude" aria-selected="true"><span>Claude Code</span><span class="count"></span></button>
       <button type="button" role="tab" data-tab="codex" aria-selected="false"><span>Codex</span><span class="count"></span></button>
       <button type="button" role="tab" data-tab="grok" aria-selected="false"><span>Grok</span><span class="count"></span></button>
+      <button type="button" role="tab" data-tab="antigravity" aria-selected="false"><span>Antigravity</span><span class="count"></span></button>
       <button type="button" role="tab" data-tab="keys" aria-selected="false"><span>API keys</span><span class="count"></span></button>
     </nav>
     <button type="button" id="open-settings" class="side-link" aria-label="Settings">
@@ -63,13 +64,14 @@
         <label><input type="radio" name="mode" value="key"><span><strong>API key</strong><small>Stored in your system keychain and handed to the session when it starts.</small></span></label>
         <label><input type="radio" name="mode" value="adopt"><span><strong>Existing login</strong><small>Tracks a folder you already use, in place. Nothing is moved.</small></span></label>
       </fieldset>
+      <p id="antigravity-note" class="caption" hidden>Uses the shared Google login in ~/.gemini. Run agy to sign in first. Separate Google profiles are not supported yet.</p>
       <label class="field"><span class="label">Name</span><input name="label" required maxlength="80" autocomplete="off" placeholder="Work, Personal…"></label>
       <label class="field" data-mode="key" hidden><span class="label">API key</span><input name="key" type="password" autocomplete="off" spellcheck="false"></label>
       <label class="field" data-mode="key" data-skip="grok" hidden><span class="label">Endpoint <small>optional</small></span><input name="base_url" class="mono" autocomplete="off" spellcheck="false" placeholder="https://"></label>
       <label class="check" data-mode="key" data-skip="grok" hidden><input name="bearer" type="checkbox">Send the key as a bearer token</label>
       <div class="field" data-picker data-mode="login key"><span class="label">Model <small data-picker-note></small></span><select name="model_choice" aria-label="Model"></select><input name="model" class="mono" autocomplete="off" spellcheck="false" placeholder="model id" aria-label="Model id" hidden></div>
       <label class="field" data-mode="key" data-skip="grok codex" hidden><span class="label">Fast model <small>optional</small></span><input name="fast_model" class="mono" autocomplete="off" spellcheck="false" placeholder="for background tasks"></label>
-      <label class="field" data-mode="adopt" hidden><span class="label">Folder <small>optional</small></span><input name="dir" class="mono" autocomplete="off" spellcheck="false" placeholder="the default home when empty"></label>
+      <label class="field" data-mode="adopt" data-skip="antigravity" hidden><span class="label">Folder <small>optional</small></span><input name="dir" class="mono" autocomplete="off" spellcheck="false" placeholder="the default home when empty"></label>
       <p class="error" role="alert"></p>
     </div>
     <footer><button type="button" class="quiet" data-close>Cancel</button><button type="submit" class="primary">Add account</button></footer>

@@ -42,3 +42,17 @@ pub fn run(mut command: Command, timeout: Duration) -> Result<Output> {
         stdout,
     })
 }
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stops_a_stalled_helper_instead_of_waiting_for_its_request() {
+        let mut command = Command::new("/bin/sleep");
+        command.arg("60");
+        let started = Instant::now();
+        assert!(run(command, Duration::from_millis(20)).is_err());
+        assert!(started.elapsed() < Duration::from_secs(2));
+    }
+}

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Versatile Vault — Usage</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="tray.css">
+</head>
+<body>
+  <section class="tray-panel" aria-label="Versatile Vault usage">
+    <header class="tray-header">
+      <div class="tray-brand">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><circle cx="12" cy="12" r="1.6"/><path d="M12 3.8v16.4M4.9 7.9l14.2 8.2M4.9 16.1l14.2-8.2"/></svg>
+        <div><h1>Versatile Vault</h1><p id="summary">Account usage</p></div>
+      </div>
+      <button id="refresh-usage" class="tray-icon-button" type="button" aria-label="Refresh usage" title="Refresh usage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></svg></button>
+    </header>
+    <div id="tray-content" class="tray-content" aria-busy="true"><p class="tray-empty">Loading accounts…</p></div>
+    <p id="tray-message" class="tray-message" role="status" aria-live="polite" hidden></p>
+    <footer class="tray-footer">
+      <button type="button" data-action="open"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M10 4v16M14 9h3M14 13h3"/></svg><span>Open Vault</span><span class="tray-tail">Manage accounts</span></button>
+      <div class="tray-bottom">
+        <button type="button" data-action="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Settings</span></button>
+        <button class="tray-quit" type="button" data-action="quit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M6.3 5.8a8 8 0 1 0 11.4 0"/></svg><span>Quit</span></button>
+      </div>
+    </footer>
+  </section>
+  <script src="tray.js"></script>
+</body>
+</html>

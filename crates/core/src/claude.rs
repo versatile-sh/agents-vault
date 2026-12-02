@@ -2,12 +2,13 @@ use std::path::Path;
 use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
+use serde::Deserialize;
 use serde_json::Value;
 
 use crate::http::get_json;
 use crate::launch::harness_command;
 use crate::limits::{Limits, Window};
-use crate::model::Account;
+use crate::model::{Account, Harness};
 use crate::proc;
 use crate::store::{now, Store};
 
@@ -24,31 +25,134 @@ pub struct Token {
 /// Reads the saved access token of a Claude Code home, if it keeps one on disk.
 pub fn token(home: &Path) -> Option<Token> {
     let raw = std::fs::read_to_string(home.join(".credentials.json")).ok()?;
-    let json: Value = serde_json::from_str(&raw).ok()?;
-    let login = json.get("claudeAiOauth")?;
-    let access = login
-        .get("accessToken")?
-        .as_str()
-        .filter(|token| !token.is_empty())?;
-    let expires_at = login.get("expiresAt").and_then(Value::as_i64).unwrap_or(0) / 1000;
+    parse_token(&raw)
+}
+
+fn parse_token(raw: &str) -> Option<Token> {
+    // Ignore every other section and field, including refresh tokens and plugin secrets.
+    // Keychain returns one opaque item; see docs/macos-keychain.md for its read boundary.
+    #[derive(Deserialize)]
+    struct Credentials {
+        #[serde(rename = "claudeAiOauth")]
+        oauth: OAuth,
+    }
+    #[derive(Deserialize)]
+    struct OAuth {
+        #[serde(rename = "accessToken")]
+        access: String,
+        #[serde(default, rename = "expiresAt")]
+        expires_at: i64,
+    }
+    let saved: Credentials = serde_json::from_str(raw).ok()?;
+    if saved.oauth.access.is_empty() {
+        return None;
+    }
     Some(Token {
-        access: access.to_string(),
-        expires_at,
+        access: saved.oauth.access,
+        expires_at: saved.oauth.expires_at / 1000,
     })
+}
+
+#[cfg(target_os = "macos")]
+fn keychain_service(home: &Path, native: bool) -> String {
+    use sha2::{Digest, Sha256};
+    let suffix = if native {
+        String::new()
+    } else {
+        format!("-{:x}", Sha256::digest(home.to_string_lossy().as_bytes()))[..9].to_string()
+    };
+    format!("Claude Code-credentials{suffix}")
+}
+
+#[cfg(target_os = "macos")]
+fn keychain_path(raw: &str) -> Option<std::path::PathBuf> {
+    let path: String = serde_json::from_str(raw.trim()).ok()?;
+    if path.chars().any(char::is_control) {
+        return None;
+    }
+    let path = std::path::PathBuf::from(path);
+    path.is_absolute().then_some(path)
+}
+
+#[cfg(target_os = "macos")]
+fn keychain_token(service: &str, account: &str) -> Option<Token> {
+    use std::process::Command;
+    use std::time::Instant;
+    if service.is_empty() || account.is_empty() {
+        return None;
+    }
+    // Claude Code itself reads through /usr/bin/security. Keep that reader,
+    // constrain it to the user's default Keychain, and bound its lifetime.
+    // No shell, enumeration, ACL changes, unlocks, or write/delete subcommands.
+    let deadline = Instant::now() + Duration::from_secs(3);
+    let mut resolve = Command::new("/usr/bin/security");
+    resolve.args(["default-keychain", "-d", "user"]);
+    let resolved = proc::run(resolve, deadline.checked_duration_since(Instant::now())?).ok()?;
+    if !resolved.success {
+        return None;
+    }
+    let path = keychain_path(&resolved.stdout)?;
+    let mut read = Command::new("/usr/bin/security");
+    read.args(["find-generic-password", "-s", service, "-a", account, "-w"])
+        .arg(path);
+    // Only stdout is piped into memory. The credential is never an argument or
+    // diagnostic. A denied or stalled read returns no token; do not broaden it.
+    let output = proc::run(read, deadline.checked_duration_since(Instant::now())?).ok()?;
+    output
+        .success
+        .then(|| parse_token(&output.stdout))
+        .flatten()
+}
+
+/// Reads this account's credentials where Claude Code saved them, without copying them.
+pub fn account_token(store: &Store, account: &Account) -> Option<Token> {
+    if account.harness != Harness::Claude || !account.is_login() {
+        return None;
+    }
+    let home = store.home(account);
+    if account.native_home {
+        let native = Harness::Claude.native_home()?;
+        if home != native && !(home.canonicalize().ok()? == native.canonicalize().ok()?) {
+            return None;
+        }
+    }
+    let disk = token(&home);
+    #[cfg(target_os = "macos")]
+    {
+        let user = std::env::var("USER").unwrap_or_else(|_| "claude-code-user".into());
+        let user = if !user.is_empty()
+            && user
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
+        {
+            user.as_str()
+        } else {
+            "claude-code-user"
+        };
+        // One exact (service, OS user) lookup. Never enumerate, modify, or delete
+        // Claude's Keychain items. Never fall back to another profile's service.
+        let saved = keychain_token(&keychain_service(&home, account.native_home), user);
+        [disk, saved]
+            .into_iter()
+            .flatten()
+            .max_by_key(|token| token.expires_at)
+    }
+    #[cfg(not(target_os = "macos"))]
+    disk
 }
 
 /// Token that is still valid, asking Claude Code to renew its own session first when it lapsed.
 pub fn fresh_token(store: &Store, account: &Account) -> Result<Token> {
-    let home = store.home(account);
     let live = |token: &Token| token.expires_at == 0 || token.expires_at > now() + 60;
-    let saved = token(&home).context("Claude Code keeps no sign-in on disk for this account")?;
+    let saved = account_token(store, account)
+        .context("Claude Code has no readable sign-in for this account")?;
     if live(&saved) {
         return Ok(saved);
     }
     let mut command = harness_command(store, account)?;
     command.args(["auth", "status"]);
     proc::run(command, Duration::from_secs(120))?;
-    token(&home)
+    account_token(store, account)
         .filter(live)
         .context("the sign-in expired; sign in again")
 }
@@ -124,6 +228,7 @@ fn parse_usage(payload: &Value) -> Limits {
         session: window(payload, &["five_hour"]).or_else(idle),
         weekly: window(payload, &["seven_day_oauth_apps", "seven_day"]).or_else(idle),
         captured_at: now(),
+        groups: Vec::new(),
     }
 }
 
@@ -240,5 +345,69 @@ mod tests {
             (saved.access.as_str(), saved.expires_at),
             ("abc", 1_700_000_000)
         );
+    }
+
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn matches_claude_keychain_names_without_crossing_profile_boundaries() {
+        let home = Path::new("/tmp/work-profile");
+        assert_eq!(keychain_service(home, true), "Claude Code-credentials");
+        assert_eq!(
+            keychain_service(home, false),
+            "Claude Code-credentials-daf0411e"
+        );
+        assert_ne!(
+            keychain_service(home, false),
+            keychain_service(Path::new("/tmp/other-profile"), false)
+        );
+    }
+
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn only_accepts_one_absolute_user_keychain_path() {
+        assert_eq!(
+            keychain_path("  \"/tmp/login.keychain-db\"\n"),
+            Some("/tmp/login.keychain-db".into())
+        );
+        assert!(keychain_path("\"login.keychain-db\"").is_none());
+        assert!(keychain_path("\"/tmp/one\"\n\"/tmp/two\"").is_none());
+        assert!(keychain_path("\"/tmp/line\\nbreak\"").is_none());
+    }
+
+    #[test]
+    fn ignores_unreadable_or_empty_keychain_credentials() {
+        assert!(parse_token("not json").is_none());
+        assert!(parse_token(r#"{"claudeAiOauth":{"accessToken":""}}"#).is_none());
+    }
+
+    #[test]
+    fn only_extracts_the_claude_oauth_access_token_and_expiry() {
+        let saved = parse_token(r#"{"unrelated":{"accessToken":"wrong"},"claudeAiOauth":{"accessToken":"right","expiresAt":1700000000000,"refreshToken":{"unexpected":"ignored"}},"pluginSecrets":{"accessToken":"also-wrong"}}"#).unwrap();
+        assert_eq!(saved.access, "right");
+        assert_eq!(saved.expires_at, 1_700_000_000);
+        assert!(parse_token(r#"{"pluginSecrets":{"accessToken":"wrong"}}"#).is_none());
+    }
+
+    #[test]
+    fn refuses_other_harnesses_api_keys_and_mismatched_native_homes() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = Store::at(directory.path().join("ledger")).unwrap();
+        let mut account = Account::new("wrong-agent", Harness::Codex, crate::Auth::Login).unwrap();
+        account.home = Some(directory.path().to_path_buf());
+        std::fs::write(
+            directory.path().join(".credentials.json"),
+            r#"{"claudeAiOauth":{"accessToken":"must-not-read"}}"#,
+        )
+        .unwrap();
+        assert!(account_token(&store, &account).is_none());
+        account.harness = Harness::Claude;
+        account.auth = crate::Auth::ApiKey {
+            base_url: None,
+            bearer: false,
+        };
+        assert!(account_token(&store, &account).is_none());
+        account.auth = crate::Auth::Login;
+        account.native_home = true;
+        assert!(account_token(&store, &account).is_none());
     }
 }

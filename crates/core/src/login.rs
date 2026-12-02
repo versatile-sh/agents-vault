@@ -36,6 +36,7 @@ pub fn start(store: &Store, config: &Config, account: &Account) -> Result<Sessio
     match account.harness {
         Harness::Claude => command.args(["auth", "login"]),
         Harness::Codex | Harness::Grok => command.arg("login"),
+        Harness::Antigravity => command.args(["acp", "--login"]),
     };
     command
         .stdin(Stdio::piped())

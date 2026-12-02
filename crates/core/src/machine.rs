@@ -9,7 +9,12 @@ use crate::terminal::cli_path;
 
 const BEGIN: &str = "# >>> versatile vault >>>";
 const END: &str = "# <<< versatile vault <<<";
-const HARNESSES: [Harness; 3] = [Harness::Claude, Harness::Codex, Harness::Grok];
+const HARNESSES: [Harness; 4] = [
+    Harness::Claude,
+    Harness::Codex,
+    Harness::Grok,
+    Harness::Antigravity,
+];
 
 /// One environment variable to set, or to unset when the value is absent.
 pub type Export = (String, Option<String>);

@@ -53,6 +53,9 @@ fn label_taken(config: &Config, label: &str) -> bool {
 
 /// Registers an account; an API key goes to the OS keychain, never to the ledger.
 pub fn create(store: &Store, new: NewAccount) -> Result<Account> {
+    if new.harness == Harness::Antigravity {
+        bail!("Antigravity uses a shared local login; use `vvault adopt <name> --harness antigravity` instead");
+    }
     let mut account = Account::new(&new.label, new.harness, new.auth)?;
     account.model = new.model.and_then(clearable);
     account.fast_model = new.fast_model.and_then(clearable);
@@ -97,15 +100,21 @@ pub fn adopt(
     if !home.is_dir() {
         bail!("{} is not a directory", home.display());
     }
+    if harness == Harness::Antigravity
+        && home != native
+        && !native.canonicalize().is_ok_and(|path| path == home)
+    {
+        bail!("Antigravity only supports its native ~/.gemini profile; separate Google logins are not isolated");
+    }
     let mut account = Account::new(label, harness, Auth::Login)?;
     account.native_home = home == native || native.canonicalize().is_ok_and(|path| path == home);
     account.home = Some(home.clone());
     store.update(|config| {
         if label_taken(config, &account.label)
-            || config
-                .accounts
-                .iter()
-                .any(|other| store.home(other) == home)
+            || config.accounts.iter().any(|other| {
+                store.home(other) == home
+                    || (harness == Harness::Antigravity && other.harness == harness)
+            })
         {
             bail!("that label or directory is already in the ledger");
         }
@@ -258,6 +267,34 @@ pub fn provider_rows(store: &Store, config: &Config, max_age: i64) -> Vec<Provid
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn antigravity_refuses_managed_or_custom_google_profiles() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = Store::at(directory.path().join("ledger")).unwrap();
+        let new = NewAccount {
+            label: "google".into(),
+            harness: Harness::Antigravity,
+            auth: Auth::Login,
+            model: None,
+            fast_model: None,
+            key: None,
+        };
+        assert!(create(&store, new)
+            .unwrap_err()
+            .to_string()
+            .contains("shared local login"));
+        assert!(adopt(
+            &store,
+            "google",
+            Harness::Antigravity,
+            Some(directory.path().to_path_buf())
+        )
+        .unwrap_err()
+        .to_string()
+        .contains("not isolated"));
+        assert!(store.load().unwrap().accounts.is_empty());
+    }
 
     fn store() -> (tempfile::TempDir, Store) {
         let directory = tempfile::tempdir().unwrap();

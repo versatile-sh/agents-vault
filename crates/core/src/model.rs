@@ -11,6 +11,7 @@ pub enum Harness {
     Claude,
     Codex,
     Grok,
+    Antigravity,
 }
 
 impl Harness {
@@ -20,6 +21,7 @@ impl Harness {
             Harness::Claude => "claude",
             Harness::Codex => "codex",
             Harness::Grok => "grok",
+            Harness::Antigravity => "agy",
         }
     }
 
@@ -29,6 +31,7 @@ impl Harness {
             Harness::Claude => "CLAUDE_CONFIG_DIR",
             Harness::Codex => "CODEX_HOME",
             Harness::Grok => "GROK_HOME",
+            Harness::Antigravity => "ANTIGRAVITY_GEMINI_DIR",
         }
     }
 
@@ -39,6 +42,7 @@ impl Harness {
             Harness::Claude => ".claude",
             Harness::Codex => ".codex",
             Harness::Grok => ".grok",
+            Harness::Antigravity => ".gemini",
         }))
     }
 
@@ -56,6 +60,7 @@ impl Harness {
             ],
             Harness::Codex => &["AGENTS.md", "skills", "prompts"],
             Harness::Grok => &["AGENTS.md", "skills"],
+            Harness::Antigravity => &["AGENTS.md", "GEMINI.md", "config"],
         }
     }
 
@@ -64,6 +69,7 @@ impl Harness {
         match self {
             Harness::Claude => "settings.json",
             Harness::Codex | Harness::Grok => "config.toml",
+            Harness::Antigravity => "settings.json",
         }
     }
 }
@@ -76,7 +82,10 @@ impl std::str::FromStr for Harness {
             "claude" => Ok(Harness::Claude),
             "codex" => Ok(Harness::Codex),
             "grok" => Ok(Harness::Grok),
-            other => bail!("unknown harness `{other}` (expected claude, codex or grok)"),
+            "antigravity" | "agy" => Ok(Harness::Antigravity),
+            other => {
+                bail!("unknown harness `{other}` (expected claude, codex, grok or antigravity)")
+            }
         }
     }
 }
@@ -360,6 +369,8 @@ pub struct Config {
     #[serde(default)]
     pub grok_kit: Kit,
     #[serde(default)]
+    pub antigravity_kit: Kit,
+    #[serde(default)]
     pub defaults: BTreeMap<String, String>,
     #[serde(default)]
     pub terminal: Vec<String>,
@@ -374,6 +385,7 @@ impl Default for Config {
             claude_kit: Kit::default(),
             codex_kit: Kit::default(),
             grok_kit: Kit::default(),
+            antigravity_kit: Kit::default(),
             defaults: BTreeMap::new(),
             terminal: Vec::new(),
         }
@@ -418,6 +430,7 @@ impl Config {
             Harness::Claude => &self.claude_kit,
             Harness::Codex => &self.codex_kit,
             Harness::Grok => &self.grok_kit,
+            Harness::Antigravity => &self.antigravity_kit,
         }
     }
 
@@ -427,6 +440,7 @@ impl Config {
             Harness::Claude => &mut self.claude_kit,
             Harness::Codex => &mut self.codex_kit,
             Harness::Grok => &mut self.grok_kit,
+            Harness::Antigravity => &mut self.antigravity_kit,
         }
     }
 }
