@@ -1,0 +1,80 @@
+name: Publish AUR
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+    secrets:
+      AUR_SSH_PRIVATE_KEY:
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published stable release, for example v0.1.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aur-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require a published stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Use a published stable tag, such as v0.1.0."
+            exit 1
+          fi
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease |
+            jq -e '.isDraft == false and .isPrerelease == false'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - name: Render and verify the package recipe
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          version=$(python3 scripts/release.py version)
+          test "$TAG" = "v$version"
+          archive="agents-vault-$version-linux-x86_64.tar.gz"
+          gh release download "$TAG" --pattern SHA256SUMS --pattern "$archive"
+          mkdir recipe
+          python3 scripts/release.py aur --checksums SHA256SUMS recipe/PKGBUILD
+          python3 scripts/release.py aur --archive "$archive" PKGBUILD.expected
+          cmp PKGBUILD.expected recipe/PKGBUILD
+          docker run --rm --user "$(id -u):$(id -g)" --env HOME=/tmp \
+            --volume "$PWD/recipe:/recipe" --workdir /recipe \
+            archlinux:base-devel@sha256:25f10772416c8021a1a6bbdc2598c76b71645cc405335b52c02d13bdf37059a3 \
+            bash -ec 'makepkg --printsrcinfo > .SRCINFO'
+      - name: Publish agents-vault-bin
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          : "${AUR_SSH_PRIVATE_KEY:?Set AUR_SSH_PRIVATE_KEY}"
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -r -- "$ssh_dir"' EXIT
+          printf '%s\n' "$AUR_SSH_PRIVATE_KEY" > "$ssh_dir/key"
+          echo 'aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN' > "$ssh_dir/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $ssh_dir/key -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$ssh_dir/known_hosts"
+          git -c init.defaultBranch=master clone ssh://aur@aur.archlinux.org/agents-vault-bin.git aur
+          install -m644 recipe/PKGBUILD recipe/.SRCINFO aur/
+          git -C aur add PKGBUILD .SRCINFO
+          if git -C aur diff --cached --quiet; then exit 0; fi
+          git -C aur -c user.name=github-actions[bot] \
+            -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "agents-vault-bin $TAG"
+          git -C aur push origin HEAD:master

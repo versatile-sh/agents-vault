@@ -81,6 +81,8 @@ Put `vvault-app` next to `vvault`, or keep `vvault` on `PATH`. For installers (`
 No accounts yet. Try `vvault add work` or `vvault adopt personal`.
 ```
 
+See [Releasing Versatile Vault](docs/releasing.md) for prebuilt macOS and Arch packages and how they are published.
+
 <a id="usage"></a>
 
 <picture>

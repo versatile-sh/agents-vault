@@ -1,0 +1,257 @@
+name: Release
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*-*"]
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - ".github/workflows/aur.yml"
+      - ".release-please-manifest.json"
+      - "release-please-config.json"
+      - "version.txt"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "app/src-tauri/tauri.conf.json"
+      - "integrations/omarchy/**"
+      - "packaging/**"
+      - "scripts/release*"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Validate packages or run the release bot on main
+        type: choice
+        options: [check, release-bot]
+        default: check
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release-pr:
+    if: >-
+      github.ref == 'refs/heads/main' && (github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && inputs.mode == 'release-bot'))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      sha: ${{ steps.release.outputs.sha }}
+      tag: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - id: credentials
+        env:
+          CONFIGURED: ${{ secrets.RELEASE_PLEASE_TOKEN != '' }}
+        run: |
+          if [[ "$CONFIGURED" != true ]]; then
+            echo "::notice::Release bot is not enabled. Set RELEASE_PLEASE_TOKEN as described in docs/releasing.md."
+            if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then exit 1; fi
+          fi
+          echo "configured=$CONFIGURED" >> "$GITHUB_OUTPUT"
+      - id: release
+        if: steps.credentials.outputs.configured == 'true'
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+
+  plan:
+    needs: release-pr
+    if: >-
+      !cancelled() && (needs.release-pr.outputs.created == 'true' ||
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'push' && github.ref_type == 'tag') ||
+      (github.event_name == 'workflow_dispatch' && inputs.mode == 'check'))
+    runs-on: ubuntu-24.04
+    outputs:
+      sha: ${{ steps.resolve.outputs.sha }}
+      tag: ${{ steps.resolve.outputs.tag }}
+      mode: ${{ steps.resolve.outputs.mode }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.release-pr.outputs.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: resolve
+        env:
+          BOT_TAG: ${{ needs.release-pr.outputs.tag }}
+        run: |
+          version=$(python3 scripts/release.py version)
+          if [[ -n "$BOT_TAG" ]]; then
+            tag="$BOT_TAG"
+            mode=stable
+            [[ "$tag" != *-* ]]
+          elif [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_TYPE" == tag ]]; then
+            tag="$GITHUB_REF_NAME"
+            mode=prerelease
+            [[ "$tag" == *-* ]]
+          else
+            tag="v$version"
+            mode=check
+          fi
+          if [[ "$tag" != "v$version" ]]; then
+            echo "::error::Tag $tag does not match the product version $version."
+            exit 1
+          fi
+          if [[ "$mode" != check ]]; then
+            git merge-base --is-ancestor HEAD origin/main
+          fi
+          {
+            echo "sha=$(git rev-parse HEAD)"
+            echo "tag=$tag"
+            echo "mode=$mode"
+          } >> "$GITHUB_OUTPUT"
+      - name: Check stable publishing configuration
+        if: steps.resolve.outputs.mode == 'stable'
+        env:
+          HAVE_BREW: ${{ secrets.HOMEBREW_TAP_TOKEN != '' }}
+        run: |
+          if [[ "$HAVE_BREW" != true ]]; then
+            echo "::error::A stable release requires HOMEBREW_TAP_TOKEN."
+            exit 1
+          fi
+
+  arch:
+    needs: plan
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - name: Build and install the AUR package in Arch
+        run: |
+          docker run --rm --volume "$PWD:/work" --workdir /work \
+            archlinux:base-devel@sha256:25f10772416c8021a1a6bbdc2598c76b71645cc405335b52c02d13bdf37059a3 \
+            bash scripts/release-arch.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: asset-arch
+          path: release-build/assets/*.tar.gz
+          if-no-files-found: error
+
+  macos:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a
+        with:
+          install_args: rust node python
+      - run: cargo test --locked --workspace
+      - name: Build and verify an ad-hoc signed DMG
+        if: needs.plan.outputs.mode != 'stable'
+        run: bash scripts/release-macos.sh
+      - name: Sign, notarize and verify the stable DMG
+        if: needs.plan.outputs.mode == 'stable'
+        env:
+          SIGNED_RELEASE: "true"
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          : "${APPLE_CERTIFICATE:?Set APPLE_CERTIFICATE}"
+          : "${APPLE_CERTIFICATE_PASSWORD:?Set APPLE_CERTIFICATE_PASSWORD}"
+          : "${APPLE_SIGNING_IDENTITY:?Set APPLE_SIGNING_IDENTITY}"
+          : "${APPLE_ID:?Set APPLE_ID}"
+          : "${APPLE_PASSWORD:?Set APPLE_PASSWORD}"
+          : "${APPLE_TEAM_ID:?Set APPLE_TEAM_ID}"
+          bash scripts/release-macos.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: asset-${{ matrix.runner }}
+          path: release-build/assets/*.dmg
+          if-no-files-found: error
+
+  github-release:
+    needs: [plan, arch, macos]
+    if: needs.plan.outputs.mode != 'check'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: asset-*
+          path: assets
+          merge-multiple: true
+      - name: Publish the verified assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          MODE: ${{ needs.plan.outputs.mode }}
+        run: |
+          python3 scripts/release.py checksums assets
+          if ! draft=$(gh release view "$TAG" --json isDraft --jq .isDraft); then
+            [[ "$MODE" == prerelease ]]
+            gh release create "$TAG" --draft --prerelease --verify-tag --generate-notes
+            draft=true
+          fi
+          if [[ "$draft" == false ]]; then
+            gh release download "$TAG" --pattern SHA256SUMS --output - | cmp - assets/SHA256SUMS
+            exit 0
+          fi
+          gh release upload "$TAG" assets/* --clobber
+          gh release edit "$TAG" --draft=false
+
+  brew:
+    needs: [plan, github-release]
+    if: needs.plan.outputs.mode == 'stable'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - name: Render the cask from the published checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          gh release download "$TAG" --pattern SHA256SUMS
+          python3 scripts/release.py brew SHA256SUMS versatile-vault.rb
+          ruby -c versatile-vault.rb
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: versatile-sh/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: tap
+      - name: Publish the cask
+        env:
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          install -Dm644 versatile-vault.rb tap/Casks/versatile-vault.rb
+          git -C tap add Casks/versatile-vault.rb
+          if git -C tap diff --cached --quiet; then exit 0; fi
+          git -C tap -c user.name=github-actions[bot] \
+            -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "versatile-vault $TAG"
+          git -C tap push
+
+  aur:
+    needs: [plan, github-release]
+    if: needs.plan.outputs.mode == 'stable' && vars.AUR_PUBLISH_ENABLED == 'true'
+    uses: ./.github/workflows/aur.yml
+    with:
+      tag: ${{ needs.plan.outputs.tag }}
+    secrets:
+      AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}

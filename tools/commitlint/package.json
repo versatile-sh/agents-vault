@@ -1,0 +1,11 @@
+{
+  "name": "agents-vault-commitlint",
+  "private": true,
+  "scripts": {
+    "lint": "commitlint"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "20.5.3",
+    "@commitlint/config-conventional": "20.5.3"
+  }
+}
