@@ -144,6 +144,8 @@ jobs:
             --volume "$PWD:/work" --workdir /work \
             archlinux:base-devel@sha256:25f10772416c8021a1a6bbdc2598c76b71645cc405335b52c02d13bdf37059a3 \
             bash scripts/release-arch.sh
+          # The container extracts some Cargo sources as root with mode 0600.
+          sudo chown -hR -- "$(id -u):$(id -g)" .cargo-ci target
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: asset-arch
