@@ -27,16 +27,15 @@ bundle="$CARGO_TARGET_DIR/$target/release/bundle"
 dmgs=("$bundle"/dmg/*.dmg)
 test "${#dmgs[@]}" -eq 1
 test -f "${dmgs[0]}"
-app="$bundle/macos/Versatile Vault.app"
+mount=$(mktemp -d)
+hdiutil attach -quiet -readonly -nobrowse -mountpoint "$mount" "${dmgs[0]}"
+trap 'hdiutil detach -quiet "$mount"; if [[ -d "$mount" ]]; then rmdir "$mount"; fi' EXIT
+app="$mount/Versatile Vault.app"
 codesign --verify --deep --strict "$app"
 if [[ ${SIGNED_RELEASE:-false} == true ]]; then
   xcrun stapler validate "$app"
 fi
-
-mount=$(mktemp -d)
-hdiutil attach -quiet -readonly -nobrowse -mountpoint "$mount" "${dmgs[0]}"
-trap 'hdiutil detach -quiet "$mount"; rmdir "$mount"' EXIT
-test -x "$mount/Versatile Vault.app/Contents/MacOS/vvault-app"
-python3 scripts/release.py verify-cli "$mount/Versatile Vault.app/Contents/MacOS/vvault"
+test -x "$app/Contents/MacOS/vvault-app"
+python3 scripts/release.py verify-cli "$app/Contents/MacOS/vvault"
 mkdir -p release-build/assets
 cp "${dmgs[0]}" "release-build/assets/agents-vault-$version-macos-$arch.dmg"
