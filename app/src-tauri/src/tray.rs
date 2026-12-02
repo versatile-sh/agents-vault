@@ -8,7 +8,7 @@ use tauri::{
 };
 #[cfg(target_os = "macos")]
 use tauri::{WebviewUrl, WebviewWindowBuilder};
-use vvault_core::{ledger::Row, limits, status, Harness, Store, Tool};
+use vvault_core::{ledger, Store, Tool};
 
 const WIDTH: f64 = 360.0;
 
@@ -17,25 +17,8 @@ pub struct PanelState(Mutex<Option<Instant>>);
 
 #[derive(Serialize)]
 pub struct Snapshot {
-    accounts: Vec<AccountView>,
+    accounts: Vec<ledger::UsageAccount>,
     providers: Vec<ProviderView>,
-}
-
-#[derive(Serialize)]
-struct AccountView {
-    id: String,
-    label: String,
-    harness: Harness,
-    login: bool,
-    limits: Option<limits::Limits>,
-    status: Option<StatusView>,
-    default: bool,
-}
-
-#[derive(Serialize)]
-struct StatusView {
-    logged_in: bool,
-    plan: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -43,24 +26,6 @@ struct ProviderView {
     id: String,
     label: String,
     tool: Tool,
-}
-
-impl From<Row> for AccountView {
-    fn from(row: Row) -> Self {
-        let login = row.account.is_login();
-        Self {
-            id: row.account.id,
-            label: row.account.label,
-            harness: row.account.harness,
-            login,
-            limits: row.limits,
-            default: row.default,
-            status: row.status.map(|state| StatusView {
-                logged_in: state.logged_in,
-                plan: state.plan,
-            }),
-        }
-    }
 }
 
 #[cfg(target_os = "macos")]
@@ -163,23 +128,16 @@ pub fn blurred(app: &AppHandle) {
 pub fn tray_snapshot(store: State<Store>, refresh: bool) -> Result<Snapshot, String> {
     let config = store.load().map_err(super::fail)?;
     // Opening the panel uses existing observations immediately, without accessing credentials.
-    let accounts: Vec<Row> = if refresh {
-        vvault_core::ledger::rows(&store, &config, 0)
-    } else {
-        config
-            .accounts
-            .iter()
-            .map(|account| Row {
-                account: account.clone(),
-                limits: limits::read(&store, &account.id),
-                status: status::read(&store, &account.id),
-                balance: None,
-                default: config.defaults.get(account.harness.program()) == Some(&account.id),
-            })
+    let accounts = if refresh {
+        ledger::rows(&store, &config, 0)
+            .into_iter()
+            .map(ledger::UsageAccount::from)
             .collect()
+    } else {
+        ledger::usage_accounts(&store, &config, None)
     };
     Ok(Snapshot {
-        accounts: accounts.into_iter().map(AccountView::from).collect(),
+        accounts,
         providers: config
             .providers
             .into_iter()
@@ -234,32 +192,6 @@ pub fn tray_resize(window: WebviewWindow, height: f64) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn panel_payload_excludes_paths_environment_arguments_and_email() {
-        let mut account =
-            vvault_core::Account::new("work", Harness::Claude, vvault_core::Auth::Login).unwrap();
-        account
-            .env
-            .insert("PRIVATE_VALUE".into(), "not-for-the-panel".into());
-        account.args.push("--some-option".into());
-        let view = AccountView::from(Row {
-            account,
-            limits: None,
-            balance: None,
-            default: false,
-            status: Some(status::Status {
-                email: Some("not-needed@example.test".into()),
-                ..status::Status::default()
-            }),
-        });
-        let json = serde_json::to_value(view).unwrap();
-        assert!(json.get("home").is_none());
-        assert!(json.get("env").is_none());
-        assert!(json.get("args").is_none());
-        assert!(json.pointer("/status/email").is_none());
-        assert_eq!(json["login"], true);
-    }
 
     #[test]
     fn anchors_under_status_item_and_clamps_right_edge() {

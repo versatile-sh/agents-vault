@@ -120,7 +120,32 @@ vvault keepalive        # exit code 1 when an account needs a new sign-in
 ```sh
 vvault list --json
 vvault waybar           # {"text": "37%", "tooltip": "…", "class": "ok|warning|critical"}
+vvault usage            # cached subscription usage, without emails or profile details
+vvault usage --refresh  # request subscription limits if the cache is at least a minute old
 ```
+
+### Omarchy
+
+Install the Vault CLI from this checkout, then copy and enable the native Omarchy Shell widget from the repository root.
+
+```sh
+cargo install --locked --path crates/cli
+plugins="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/plugins"
+mkdir -p "$plugins"
+cp -R integrations/omarchy/versatile.vvault "$plugins/"
+omarchy shell shell rescanPlugins
+omarchy plugin enable versatile.vvault
+```
+
+If the Omarchy Shell cannot find the CLI on its PATH, point the widget at the installed executable:
+
+```sh
+omarchy bar set versatile.vvault binary "$HOME/.cargo/bin/vvault"
+```
+
+Click the Vault icon in the bar to see subscription limits, reset times, and the last observation for each account. The panel shows up to three accounts side by side when they fit. Use the arrows to page through more accounts or a narrower layout. The panel reads the cache when opened, and **Refresh** asks the CLI to update subscription limits. Antigravity model groups remain separate. The widget does not require the tray app to be running.
+
+To hide the widget, run `omarchy plugin disable versatile.vvault`.
 
 ## macOS menu bar
 
