@@ -6,6 +6,8 @@ The first stable version is `v0.1.0`. CLI, desktop app, Homebrew, and AUR use on
 
 Open a PR with release changes or run the **Release** workflow manually in `check` mode. Both paths build on Arch x86_64 and both macOS architectures without publishing anything. The Arch job builds and installs the `-bin` recipe in a fresh container and validates its desktop entry. Every platform runs the shipped CLI against a synthetic Antigravity ledger. macOS check builds are ad-hoc signed, not notarized.
 
+The platform builds run in parallel and reuse Cargo caches. New pushes cancel superseded PR builds, but do not interrupt a publishing run.
+
 ## Set up repository secrets
 
 | Secret | What to set |

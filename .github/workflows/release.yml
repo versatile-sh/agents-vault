@@ -29,7 +29,7 @@ permissions:
 
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   release-pr:
@@ -126,9 +126,22 @@ jobs:
         with:
           ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cargo-ci/registry
+            .cargo-ci/git
+            target/debug/.fingerprint
+            target/debug/build
+            target/debug/deps
+            target/release/.fingerprint
+            target/release/build
+            target/release/deps
+          key: arch-x86_64-release-v1-${{ hashFiles('.github/workflows/release.yml', 'scripts/release-arch.sh', 'mise.toml', 'Cargo.lock') }}
       - name: Build and install the AUR package in Arch
         run: |
-          docker run --rm --volume "$PWD:/work" --workdir /work \
+          docker run --rm --env CARGO_HOME=/work/.cargo-ci --env CARGO_INCREMENTAL=0 \
+            --volume "$PWD:/work" --workdir /work \
             archlinux:base-devel@sha256:25f10772416c8021a1a6bbdc2598c76b71645cc405335b52c02d13bdf37059a3 \
             bash scripts/release-arch.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -153,6 +166,10 @@ jobs:
       - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a
         with:
           install_args: rust node python
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: release-${{ matrix.runner }}
+          cache-bin: "false"
       - run: cargo test --locked --workspace
       - name: Build and verify an ad-hoc signed DMG
         if: needs.plan.outputs.mode != 'stable'

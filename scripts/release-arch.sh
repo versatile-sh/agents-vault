@@ -5,7 +5,7 @@ set -euo pipefail
 pacman -Syu --noconfirm --needed python rustup webkit2gtk-4.1 libayatana-appindicator desktop-file-utils hicolor-icon-theme
 rust_toolchain=$(python -c 'import tomllib; print(tomllib.load(open("mise.toml", "rb"))["tools"]["rust"])')
 rustup default "$rust_toolchain"
-export PATH="$HOME/.cargo/bin:$PATH"
+export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
 cargo test --locked --workspace
 cargo build --locked --release -p vvault -p vvault-app --features vvault-app/custom-protocol
 
