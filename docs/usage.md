@@ -143,7 +143,7 @@ If the Omarchy Shell cannot find the CLI on its PATH, point the widget at the in
 omarchy bar set versatile.vvault binary "$HOME/.cargo/bin/vvault"
 ```
 
-Click the Vault icon in the bar to see subscription limits, reset times, and the last observation for each account. The panel shows up to three accounts side by side when they fit. Use the arrows to page through more accounts or a narrower layout. The panel reads the cache when opened, and **Refresh** asks the CLI to update subscription limits. Antigravity model groups remain separate. The widget does not require the tray app to be running.
+Click the Vault icon in the bar to see subscription limits, reset times, and the last observation for each account. With up to three accounts, the panel shows one row when it fits. With four or more, it shows a two-by-two grid, or one column on narrow screens. Use the arrows to page through any remaining accounts. The panel reads the cache when opened, and **Refresh** asks the CLI to update subscription limits. Antigravity model groups remain separate. The widget does not require the tray app to be running.
 
 To hide the widget, run `omarchy plugin disable versatile.vvault`.
 

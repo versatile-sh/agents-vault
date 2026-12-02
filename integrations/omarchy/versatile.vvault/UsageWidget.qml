@@ -14,12 +14,15 @@ Ui.Panel {
   readonly property var harnessNames: ({ claude: "Claude Code", codex: "Codex", grok: "Grok", antigravity: "Antigravity" })
   readonly property int cardWidth: Commons.Style.space(282)
   readonly property int cardGap: Commons.Style.space(12)
+  readonly property int rowsPerPage: accounts.length >= 4 ? 2 : 1
   readonly property int columns: {
     const width = popup.availableCardWidth - popup.padding * 2
     const fit = Math.floor((width + cardGap) / (cardWidth + cardGap))
-    return Math.max(1, Math.min(3, fit, accounts.length))
+    const maxColumns = rowsPerPage === 2 ? 2 : 3
+    return Math.max(1, Math.min(maxColumns, fit, accounts.length))
   }
-  readonly property int pageCount: Math.ceil(accounts.length / columns)
+  readonly property int pageSize: columns * rowsPerPage
+  readonly property int pageCount: Math.ceil(accounts.length / pageSize)
   readonly property int pageIndex: Math.max(0, Math.min(page, pageCount - 1))
 
   property var accounts: []
@@ -118,7 +121,7 @@ Ui.Panel {
     focusTarget: keys
     contentWidth: popup.fittedContentWidth(root.columns * root.cardWidth
       + (root.columns - 1) * root.cardGap + 2 * popup.padding)
-    contentHeight: popup.fittedContentHeight(content.implicitHeight, Commons.Style.space(480))
+    contentHeight: popup.fittedContentHeight(content.implicitHeight, Commons.Style.space(root.rowsPerPage === 2 ? 640 : 480))
 
     Ui.PanelKeyCatcher {
       id: keys
@@ -180,14 +183,15 @@ Ui.Panel {
             wrapMode: Text.WordWrap
           }
 
-          Row {
+          Grid {
             id: cards
             width: parent.width
+            columns: root.columns
             spacing: root.cardGap
             visible: root.accounts.length > 0
 
             Repeater {
-              model: root.accounts.slice(root.pageIndex * root.columns, (root.pageIndex + 1) * root.columns)
+              model: root.accounts.slice(root.pageIndex * root.pageSize, (root.pageIndex + 1) * root.pageSize)
               AccountCard {
                 required property var modelData
                 account: modelData
