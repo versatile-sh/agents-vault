@@ -124,6 +124,6 @@ vvault waybar           # {"text": "37%", "tooltip": "…", "class": "ok|warning
 
 ## macOS menu bar
 
-Left-click the Vault status icon to open a compact usage panel. It shows each account, its plan when known, consumed percentages, reset times and a terminal action. Antigravity quotas stay separated by model group. The percentage beside the status icon is the highest consumed limit across accounts.
+Left-click the Vault status icon to open a compact usage panel. It shows each account, its plan when known, consumed percentages, reset times and a terminal action. Antigravity quotas stay separated by model group.
 
 The panel opens from cached observations immediately. Refresh requests current provider data; stale observations remain labelled as cached. Escape, a second status-icon click, or clicking outside closes the panel. Open Vault and Settings lead to the existing main window. Right-click keeps the native menu available.

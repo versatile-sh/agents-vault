@@ -555,18 +555,6 @@ fn tray_details(row: &Row) -> Vec<String> {
     details
 }
 
-fn tray_title(rows: &[Row]) -> Option<String> {
-    rows.iter()
-        .filter(|row| !row.status.as_ref().is_some_and(|status| !status.logged_in))
-        .filter_map(|row| row.limits.as_ref())
-        .flat_map(|limits| [&limits.session, &limits.weekly])
-        .flatten()
-        .map(|window| window.percent)
-        .filter(|percent| percent.is_finite())
-        .reduce(f64::max)
-        .map(|percent| format!("{percent:.0}%"))
-}
-
 fn refresh_tray(app: &AppHandle) {
     let store = app.state::<Store>();
     let rows = snapshot(&store, 60).unwrap_or_default();
@@ -611,10 +599,8 @@ fn refresh_tray(app: &AppHandle) {
         .build();
     if let (Ok(menu), Some(tray)) = (built, app.tray_by_id(TRAY_ID)) {
         let _ = tray.set_menu(Some(menu));
-        let title = tray_title(&rows);
-        let _ = tray.set_title(title.as_deref());
         let tooltip = format!(
-            "Versatile Vault · highest limit used\n{}",
+            "Versatile Vault\n{}",
             rows.iter()
                 .map(|row| { format!("{}: {}", row.account.label, tray_details(row).join("; ")) })
                 .collect::<Vec<_>>()
@@ -781,7 +767,6 @@ mod tray_tests {
             tray_details(&row),
             ["5 hours: 12% used", "7 days: 47% used"]
         );
-        assert_eq!(tray_title(&[row]), Some("47%".into()));
     }
 
     #[test]
@@ -789,8 +774,6 @@ mod tray_tests {
         let mut row = row();
         row.limits = None;
         assert!(tray_details(&row)[0].contains("unavailable"));
-        assert_eq!(tray_title(&[row]), None);
-        assert_eq!(tray_title(&[]), None);
     }
 
     #[test]
@@ -798,6 +781,5 @@ mod tray_tests {
         let mut row = row();
         row.status = Some(status::Status::default());
         assert_eq!(tray_details(&row), ["Sign in again in Versatile Vault"]);
-        assert_eq!(tray_title(&[row]), None);
     }
 }
