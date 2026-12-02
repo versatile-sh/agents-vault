@@ -1,2 +1,5 @@
 target/
 app/src-tauri/gen/
+/app/src-tauri/binaries/vvault-*
+/release-build/
+/.cargo-ci/

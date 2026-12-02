@@ -1,0 +1,23 @@
+pkgname=agents-vault-bin
+pkgver=@PKGVER@
+pkgrel=1
+_release=@VERSION@
+pkgdesc='Manage agent accounts and subscription usage'
+arch=('x86_64')
+url='https://github.com/versatile-sh/agents-vault'
+license=('GPL-3.0-or-later')
+depends=('gtk3' 'webkit2gtk-4.1' 'libayatana-appindicator' 'hicolor-icon-theme')
+provides=('agents-vault')
+conflicts=('agents-vault')
+options=('!debug' '!strip')
+source_x86_64=("$url/releases/download/v$_release/agents-vault-$_release-linux-x86_64.tar.gz")
+sha256sums_x86_64=('@SHA256@')
+
+package() {
+  cd "$srcdir/agents-vault-$_release-linux-x86_64"
+  install -Dm755 vvault vvault-app -t "$pkgdir/usr/bin"
+  install -Dm644 sh.versatile.vault.desktop "$pkgdir/usr/share/applications/sh.versatile.vault.desktop"
+  install -Dm644 sh.versatile.vault.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/sh.versatile.vault.png"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 versatile.vvault/* -t "$pkgdir/usr/share/agents-vault/omarchy/versatile.vvault"
+}

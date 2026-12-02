@@ -66,13 +66,35 @@ It runs on your own machine (Linux, macOS and Windows) as a Rust workspace: a co
   <img src="docs/assets/section-install-light.svg" alt="Install it" width="100%">
 </picture>
 
-You need Rust 1.89 or later and, for the tray app, the [Tauri 2 system dependencies](https://tauri.app/start/prerequisites/).
+### Install a release
+
+After the first stable release is published, install the app and CLI together on macOS:
+
+```sh
+brew install --cask versatile-sh/tap/versatile-vault
+# Update later:
+brew upgrade --cask versatile-sh/tap/versatile-vault
+```
+
+On Arch Linux and Omarchy, use the AUR once `agents-vault-bin` is published:
+
+```sh
+yay -S agents-vault-bin
+# Update system and AUR packages later:
+yay -Syu
+```
+
+The Arch package registers **Versatile Vault** in the desktop launcher. The [GitHub Releases](https://github.com/versatile-sh/agents-vault/releases) page also provides a macOS DMG and an Arch Linux x86_64 archive for manual installs. If no release is available yet, build from source.
+
+### Build from source
+
+Use the Rust toolchain pinned in `mise.toml` and, for the tray app, install the [Tauri 2 system dependencies](https://tauri.app/start/prerequisites/).
 
 ```sh
 git clone https://github.com/versatile-sh/agents-vault
 cd agents-vault
-cargo install --path crates/cli
-cargo build --release -p vvault-app --features custom-protocol
+cargo install --locked --path crates/cli
+cargo build --locked --release -p vvault-app --features custom-protocol
 ```
 
 Put `vvault-app` next to `vvault`, or keep `vvault` on `PATH`. For installers (`.dmg`, `.msi`, `.deb`, `.AppImage`), run `cargo tauri build` inside `app/src-tauri`. With a fresh ledger, `vvault list` answers:
@@ -80,6 +102,8 @@ Put `vvault-app` next to `vvault`, or keep `vvault` on `PATH`. For installers (`
 ```text
 No accounts yet. Try `vvault add work` or `vvault adopt personal`.
 ```
+
+See [Releasing Versatile Vault](docs/releasing.md) for how packages are built and published.
 
 <a id="usage"></a>
 

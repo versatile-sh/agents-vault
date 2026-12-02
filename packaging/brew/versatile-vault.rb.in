@@ -1,0 +1,15 @@
+cask "versatile-vault" do
+  arch arm: "arm64", intel: "x86_64"
+
+  version "@VERSION@"
+  sha256 arm:   "@ARM_SHA256@",
+         intel: "@INTEL_SHA256@"
+
+  url "https://github.com/versatile-sh/agents-vault/releases/download/v#{version}/agents-vault-#{version}-macos-#{arch}.dmg"
+  name "Versatile Vault"
+  desc "Manage agent accounts and subscription usage"
+  homepage "https://github.com/versatile-sh/agents-vault"
+
+  app "Versatile Vault.app"
+  binary "#{appdir}/Versatile Vault.app/Contents/MacOS/vvault"
+end

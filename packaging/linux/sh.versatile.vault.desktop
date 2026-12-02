@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Versatile Vault
+Comment=Manage agent accounts and subscription usage
+Exec=vvault-app
+TryExec=vvault-app
+Icon=sh.versatile.vault
+Terminal=false
+Categories=Utility;
+Keywords=Vault;Claude;Codex;Grok;Antigravity;
