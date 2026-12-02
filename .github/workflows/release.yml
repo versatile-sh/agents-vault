@@ -119,6 +119,7 @@ jobs:
 
   arch:
     needs: plan
+    if: "!cancelled() && needs.plan.result == 'success'"
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -138,6 +139,7 @@ jobs:
 
   macos:
     needs: plan
+    if: "!cancelled() && needs.plan.result == 'success'"
     strategy:
       fail-fast: false
       matrix:
@@ -181,7 +183,9 @@ jobs:
 
   github-release:
     needs: [plan, arch, macos]
-    if: needs.plan.outputs.mode != 'check'
+    if: >-
+      !cancelled() && needs.plan.outputs.mode != 'check' &&
+      needs.arch.result == 'success' && needs.macos.result == 'success'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -216,7 +220,9 @@ jobs:
 
   brew:
     needs: [plan, github-release]
-    if: needs.plan.outputs.mode == 'stable'
+    if: >-
+      !cancelled() && needs.github-release.result == 'success' &&
+      needs.plan.outputs.mode == 'stable'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -249,7 +255,9 @@ jobs:
 
   aur:
     needs: [plan, github-release]
-    if: needs.plan.outputs.mode == 'stable' && vars.AUR_PUBLISH_ENABLED == 'true'
+    if: >-
+      !cancelled() && needs.github-release.result == 'success' &&
+      needs.plan.outputs.mode == 'stable' && vars.AUR_PUBLISH_ENABLED == 'true'
     uses: ./.github/workflows/aur.yml
     with:
       tag: ${{ needs.plan.outputs.tag }}
