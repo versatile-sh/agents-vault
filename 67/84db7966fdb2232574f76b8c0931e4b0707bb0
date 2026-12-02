@@ -1,0 +1,21 @@
+app/src-tauri/src/main.rs
+  s_7b08012788dd86::t_94b839b1858021 603
+docs/usage.md
+  s_7b08012788dd86::t_d25eb07af3c5b2 127
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6784db7966fdb2232574f76b8c0931e4b0707bb0",
+  "prompts": {},
+  "sessions": {
+    "s_7b08012788dd86": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a233ba-e5c8-7080-9230-ec3acb297f1a",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "gtkatakura <gt.katakura@gmail.com>"
+    }
+  }
+}
