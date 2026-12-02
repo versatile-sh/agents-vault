@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "versatile.vvault",
+  "name": "Versatile Vault",
+  "version": "1.0.0",
+  "author": "Versatile",
+  "license": "GPL-3.0-or-later",
+  "description": "See subscription usage for the accounts managed by Versatile Vault.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "UsageWidget.qml" },
+  "barWidget": {
+    "displayName": "Versatile Vault",
+    "category": "AI",
+    "defaultSection": "right",
+    "allowMultiple": false,
+    "defaults": { "binary": "vvault" },
+    "schema": [
+      {
+        "key": "binary",
+        "type": "string",
+        "label": "Vault CLI",
+        "description": "The vvault executable name on PATH or its absolute path.",
+        "defaultValue": "vvault"
+      }
+    ]
+  }
+}

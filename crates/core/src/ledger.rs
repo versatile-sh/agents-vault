@@ -31,6 +31,52 @@ pub struct Row {
     pub default: bool,
 }
 
+/// Account information safe to pass to a usage panel, without profile or login identifiers.
+#[derive(Serialize)]
+pub struct UsageAccount {
+    id: String,
+    label: String,
+    harness: Harness,
+    login: bool,
+    limits: Option<Limits>,
+    status: Option<UsageStatus>,
+    default: bool,
+}
+
+#[derive(Serialize)]
+struct UsageStatus {
+    logged_in: bool,
+    plan: Option<String>,
+}
+
+impl UsageAccount {
+    fn new(
+        account: &Account,
+        limits: Option<Limits>,
+        status: Option<Status>,
+        default: bool,
+    ) -> Self {
+        Self {
+            id: account.id.clone(),
+            label: account.label.clone(),
+            harness: account.harness,
+            login: account.is_login(),
+            limits,
+            status: status.map(|state| UsageStatus {
+                logged_in: state.logged_in,
+                plan: state.plan,
+            }),
+            default,
+        }
+    }
+}
+
+impl From<Row> for UsageAccount {
+    fn from(row: Row) -> Self {
+        Self::new(&row.account, row.limits, row.status, row.default)
+    }
+}
+
 /// A provider with the balance its key reports, when the provider tells.
 #[derive(Clone, Debug, Serialize)]
 pub struct ProviderRow {
@@ -236,6 +282,38 @@ pub fn rows(store: &Store, config: &Config, max_age: i64) -> Vec<Row> {
     })
 }
 
+/// Read the usage panel from cache, or ask only for subscription limits when `max_age` is set.
+pub fn usage_accounts(store: &Store, config: &Config, max_age: Option<i64>) -> Vec<UsageAccount> {
+    let account_view = |account: &Account, limits| {
+        UsageAccount::new(
+            account,
+            limits,
+            status::read(store, &account.id),
+            config.defaults.get(account.harness.program()) == Some(&account.id),
+        )
+    };
+    let Some(max_age) = max_age else {
+        return config
+            .accounts
+            .iter()
+            .map(|account| account_view(account, limits::read(store, &account.id)))
+            .collect();
+    };
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = config
+            .accounts
+            .iter()
+            .map(|account| scope.spawn(move || limits::current(store, account, max_age)))
+            .collect();
+        config
+            .accounts
+            .iter()
+            .zip(handles)
+            .map(|(account, handle)| account_view(account, handle.join().unwrap_or(None)))
+            .collect()
+    })
+}
+
 /// Every provider with the balance of its key where the provider reports one.
 pub fn provider_rows(store: &Store, config: &Config, max_age: i64) -> Vec<ProviderRow> {
     std::thread::scope(|scope| {
@@ -310,6 +388,67 @@ mod tests {
             model: Some("  ".into()),
             fast_model: None,
             key: None,
+        }
+    }
+
+    #[test]
+    fn cached_usage_includes_quotas_without_private_profile_or_login_details() {
+        let (_guard, store) = store();
+        let mut account = Account::new("Work", Harness::Claude, Auth::Login).unwrap();
+        account.home = Some("/private/profile".into());
+        account.env.insert("PRIVATE_VALUE".into(), "secret".into());
+        account.args.push("--profile-option".into());
+        let mut config = Config::default();
+        config
+            .defaults
+            .insert(account.harness.program().into(), account.id.clone());
+        config.accounts.push(account.clone());
+        crate::store::write_json(
+            &store.cache("status", &account.id, "json").unwrap(),
+            &status::Status {
+                logged_in: true,
+                email: Some("not-needed@example.test".into()),
+                plan: Some("Pro".into()),
+                ..status::Status::default()
+            },
+        )
+        .unwrap();
+        let reset = crate::store::now() + 900;
+        let limits = Limits {
+            captured_at: crate::store::now(),
+            groups: vec![limits::Group {
+                name: "Model group".into(),
+                session: Some(limits::Window {
+                    percent: 42.0,
+                    resets_at: Some(reset),
+                }),
+                weekly: None,
+            }],
+            ..Limits::default()
+        };
+        crate::store::write_json(
+            &store.cache("limits", &account.id, "json").unwrap(),
+            &limits,
+        )
+        .unwrap();
+
+        let json = serde_json::to_value(usage_accounts(&store, &config, None)).unwrap();
+        assert_eq!(
+            json,
+            serde_json::to_value(usage_accounts(&store, &config, Some(60))).unwrap()
+        );
+        let view = &json[0];
+        assert_eq!(view["id"], account.id);
+        assert_eq!(view["default"], true);
+        assert_eq!(view["login"], true);
+        assert_eq!(
+            view["status"],
+            serde_json::json!({"logged_in": true, "plan": "Pro"})
+        );
+        assert_eq!(view["limits"]["session"]["percent"], 42.0);
+        assert_eq!(view["limits"]["groups"][0]["session"]["resets_at"], reset);
+        for key in ["home", "env", "args", "auth"] {
+            assert!(view.get(key).is_none(), "unexpected field {key}");
         }
     }
 

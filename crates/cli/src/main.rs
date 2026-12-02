@@ -173,6 +173,14 @@ enum Action {
     },
     /// Print a Waybar-compatible JSON block with the busiest account
     Waybar,
+    /// Print the usage panel's account snapshot as JSON, without email or profile details
+    Usage {
+        #[arg(
+            long,
+            help = "Refresh subscription limits if their cache is at least one minute old"
+        )]
+        refresh: bool,
+    },
     #[command(hide = true)]
     Statusline { account: String },
 }
@@ -895,6 +903,10 @@ fn dispatch(store: &Store, action: Action) -> Result<i32> {
             );
         }
         Action::Waybar => waybar(store)?,
+        Action::Usage { refresh } => {
+            let accounts = ledger::usage_accounts(store, &store.load()?, refresh.then_some(60));
+            println!("{}", json!({ "accounts": accounts }));
+        }
         Action::Statusline { account } => statusline(store, &account)?,
     }
     Ok(0)
