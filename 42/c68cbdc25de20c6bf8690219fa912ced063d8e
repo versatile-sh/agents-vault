@@ -1,0 +1,19 @@
+scripts/icons.py
+  s_7b08012788dd86::t_5a6cd5b5240407 23-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "42c68cbdc25de20c6bf8690219fa912ced063d8e",
+  "prompts": {},
+  "sessions": {
+    "s_7b08012788dd86": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a233ba-e5c8-7080-9230-ec3acb297f1a",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "gtkatakura <gt.katakura@gmail.com>"
+    }
+  }
+}
