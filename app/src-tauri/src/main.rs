@@ -544,8 +544,6 @@ fn tray_details(row: &Row) -> Vec<String> {
     if details.is_empty() {
         details.push(if row.account.harness == Harness::Antigravity {
             "Shared Google login · usage limits unavailable".into()
-        } else if row.account.harness == Harness::Grok && row.account.is_login() {
-            "Usage limits unavailable for Grok".into()
         } else if row.account.is_login() {
             "Limits unavailable · open Vault for details".into()
         } else {
