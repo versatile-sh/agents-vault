@@ -218,6 +218,7 @@ pub fn current(store: &Store, account: &Account, max_age: i64) -> Option<Limits>
     if cached
         .as_ref()
         .is_some_and(|limits| now() - limits.captured_at < max_age.max(MIN_PROBE_GAP))
+        || failed_within(store, &account.id, max_age)
     {
         return cached;
     }
@@ -230,7 +231,22 @@ pub fn current(store: &Store, account: &Account, max_age: i64) -> Option<Limits>
         }),
         Harness::Grok => probe_grok(store, account),
     };
+    if probed.is_err() {
+        if let Ok(path) = store.cache("probe-failed", &account.id, "json") {
+            let _ = write_json(&path, &now());
+        }
+    }
     probed.ok().or(cached)
+}
+
+/// A failed probe saves no limits, so without this every refresh would run it again.
+/// `max_age` 0 (right after sign-in) always probes.
+fn failed_within(store: &Store, id: &str, max_age: i64) -> bool {
+    store
+        .cache("probe-failed", id, "json")
+        .ok()
+        .and_then(|path| read_json::<i64>(&path))
+        .is_some_and(|at| now() - at < max_age)
 }
 
 #[cfg(test)]
@@ -264,6 +280,17 @@ mod tests {
         assert!(parse_grok(&json!({ "status": "ok", "period": "weekly" })).is_err());
         let monthly = json!({ "status": "ok", "period": "monthly", "usedPercent": 1.0 });
         assert!(parse_grok(&monthly).is_err());
+    }
+
+    #[test]
+    fn a_recent_failed_probe_waits_for_max_age() {
+        let (_guard, store) = store();
+        let path = store.cache("probe-failed", ID, "json").unwrap();
+        write_json(&path, &now()).unwrap();
+        assert!(failed_within(&store, ID, 60));
+        assert!(!failed_within(&store, ID, 0));
+        write_json(&path, &(now() - 61)).unwrap();
+        assert!(!failed_within(&store, ID, 60));
     }
 
     #[test]
