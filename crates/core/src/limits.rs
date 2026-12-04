@@ -190,7 +190,7 @@ pub fn probe_grok(store: &Store, account: &Account) -> Result<Limits> {
     let output = proc::run(command, Duration::from_secs(30))?;
     if !output.success {
         bail!(
-            "grok could not read usage for {}; run `grok usage` in that account to see why",
+            "grok could not read usage for {0}; run `vvault run {0} -- usage` to see why",
             account.label
         );
     }
