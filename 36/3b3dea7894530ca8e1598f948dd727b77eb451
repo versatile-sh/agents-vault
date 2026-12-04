@@ -1,0 +1,19 @@
+crates/core/src/limits.rs
+  s_11ee057106a39b::t_7670c4759d413e 193
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "363b3dea7894530ca8e1598f948dd727b77eb451",
+  "prompts": {},
+  "sessions": {
+    "s_11ee057106a39b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a1f04570-c735-40ad-be5c-28c9d0e0f543",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "gtkatakura <gt.katakura@gmail.com>"
+    }
+  }
+}
