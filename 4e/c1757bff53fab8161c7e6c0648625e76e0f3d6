@@ -1,0 +1,22 @@
+crates/core/src/ledger.rs
+  s_11ee057106a39b::t_d1a6f9c23269a1 186
+crates/core/src/limits.rs
+  s_11ee057106a39b::t_d1a6f9c23269a1 221,234-238,242-251,285-294
+  s_11ee057106a39b::t_44dc8c20c517c3 295
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4ec1757bff53fab8161c7e6c0648625e76e0f3d6",
+  "prompts": {},
+  "sessions": {
+    "s_11ee057106a39b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a1f04570-c735-40ad-be5c-28c9d0e0f543",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "gtkatakura <gt.katakura@gmail.com>"
+    }
+  }
+}
