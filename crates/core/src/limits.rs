@@ -1,10 +1,14 @@
-use anyhow::{bail, Result};
+use std::time::Duration;
+
+use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::claude;
 use crate::codex;
+use crate::launch::harness_command;
 use crate::model::{Account, Harness};
+use crate::proc;
 use crate::store::{now, read_json, write_json, Store};
 
 const WEEK_MINUTES: i64 = 10_080;
@@ -155,6 +159,48 @@ pub fn probe_codex(store: &Store, account: &Account) -> Result<Limits> {
     Ok(limits)
 }
 
+fn parse_grok(reply: &Value) -> Result<Limits> {
+    if reply.get("status").and_then(Value::as_str) != Some("ok") {
+        bail!("grok did not report a usage limit");
+    }
+    let window = window(
+        reply.get("usedPercent").and_then(Value::as_f64),
+        reply
+            .get("resetsAt")
+            .and_then(Value::as_str)
+            .and_then(claude::parse_time),
+    )
+    .context("grok returned no usage percentage")?;
+    // Only a weekly window has a column; any other period would be mislabelled as 5 hours.
+    let period = reply.get("period").and_then(Value::as_str);
+    if period != Some("weekly") {
+        bail!("grok reported an unsupported usage period {period:?}");
+    }
+    Ok(Limits {
+        weekly: Some(window),
+        captured_at: now(),
+        ..Limits::default()
+    })
+}
+
+/// Asks the Grok CLI for the plan's usage limit; the credentials stay in the account home.
+pub fn probe_grok(store: &Store, account: &Account) -> Result<Limits> {
+    let mut command = harness_command(store, account)?;
+    command.args(["usage", "--json"]);
+    let output = proc::run(command, Duration::from_secs(30))?;
+    if !output.success {
+        bail!(
+            "grok could not read usage for {0}; run `vvault run {0} -- usage` to see why",
+            account.label
+        );
+    }
+    let reply: Value =
+        serde_json::from_str(&output.stdout).context("grok returned unreadable usage")?;
+    let limits = parse_grok(&reply)?;
+    save(store, &account.id, &limits)?;
+    Ok(limits)
+}
+
 /// Asks Anthropic for the limits of a Claude Code account, using the token Claude Code saved.
 pub fn probe_claude(store: &Store, account: &Account) -> Result<Limits> {
     let token = claude::fresh_token(store, account)?;
@@ -182,7 +228,7 @@ pub fn current(store: &Store, account: &Account, max_age: i64) -> Option<Limits>
             save(store, &account.id, &limits)?;
             Ok(limits)
         }),
-        Harness::Grok => return None,
+        Harness::Grok => probe_grok(store, account),
     };
     probed.ok().or(cached)
 }
@@ -198,6 +244,26 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let store = Store::at(directory.path().to_path_buf()).unwrap();
         (directory, store)
+    }
+
+    #[test]
+    fn reads_the_grok_weekly_plan_limit() {
+        let reply = json!({ "status": "ok", "plan": "Super", "period": "weekly",
+            "usedPercent": 15.05, "resetsAt": "2030-01-01T00:00:00Z",
+            "payAsYouGo": { "mode": "unlimited", "usedCents": 0 } });
+        let limits = parse_grok(&reply).unwrap();
+        assert_eq!(limits.session, None);
+        assert_eq!(
+            limits.weekly,
+            Some(Window {
+                percent: 15.05,
+                resets_at: Some(1_893_456_000)
+            })
+        );
+        assert!(parse_grok(&json!({ "status": "error" })).is_err());
+        assert!(parse_grok(&json!({ "status": "ok", "period": "weekly" })).is_err());
+        let monthly = json!({ "status": "ok", "period": "monthly", "usedPercent": 1.0 });
+        assert!(parse_grok(&monthly).is_err());
     }
 
     #[test]
