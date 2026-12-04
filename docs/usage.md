@@ -80,7 +80,7 @@ Files you already have inside a profile are never replaced.
 | --- | --- | --- |
 | Claude Code sign-in | Anthropic's account endpoints, plus the `rate_limits` field Claude Code sends to its status line during a session | Right after sign-in, then at most once a minute |
 | Codex sign-in | The Codex CLI's own `account/read` and `account/rateLimits/read` requests | Right after sign-in, then at most once a minute |
-| Grok sign-in | `grok usage --json`, the plan's usage limit as the Grok CLI reports it | At most once a minute |
+| Grok sign-in | `grok usage --json`, the plan's weekly usage limit as the Grok CLI reports it | Right after sign-in, then at most once a minute |
 | Antigravity sign-in | `agy --print /usage --output-format json`, preserving independent model groups | At most once a minute |
 | OpenRouter and DeepSeek keys | The provider's key or balance request | At most every two minutes |
 | Other API keys | None | — |

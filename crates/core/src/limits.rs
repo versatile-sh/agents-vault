@@ -171,26 +171,28 @@ fn parse_grok(reply: &Value) -> Result<Limits> {
             .and_then(claude::parse_time),
     )
     .context("grok returned no usage percentage")?;
-    let mut limits = Limits {
+    // Only a weekly window has a column; any other period would be mislabelled as 5 hours.
+    let period = reply.get("period").and_then(Value::as_str);
+    if period != Some("weekly") {
+        bail!("grok reported an unsupported usage period {period:?}");
+    }
+    Ok(Limits {
+        weekly: Some(window),
         captured_at: now(),
         ..Limits::default()
-    };
-    // Grok reports one plan window; only a weekly one maps to the 7d column.
-    if reply.get("period").and_then(Value::as_str) == Some("weekly") {
-        limits.weekly = Some(window);
-    } else {
-        limits.session = Some(window);
-    }
-    Ok(limits)
+    })
 }
 
 /// Asks the Grok CLI for the plan's usage limit; the credentials stay in the account home.
 pub fn probe_grok(store: &Store, account: &Account) -> Result<Limits> {
     let mut command = harness_command(store, account)?;
     command.args(["usage", "--json"]);
-    let output = proc::run(command, Duration::from_secs(60))?;
+    let output = proc::run(command, Duration::from_secs(30))?;
     if !output.success {
-        bail!("grok could not read usage; run `vvault login` to check its sign-in");
+        bail!(
+            "grok could not read usage for {}; run `grok usage` in that account to see why",
+            account.label
+        );
     }
     let reply: Value =
         serde_json::from_str(&output.stdout).context("grok returned unreadable usage")?;
@@ -260,6 +262,8 @@ mod tests {
         );
         assert!(parse_grok(&json!({ "status": "error" })).is_err());
         assert!(parse_grok(&json!({ "status": "ok", "period": "weekly" })).is_err());
+        let monthly = json!({ "status": "ok", "period": "monthly", "usedPercent": 1.0 });
+        assert!(parse_grok(&monthly).is_err());
     }
 
     #[test]
