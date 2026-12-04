@@ -1,0 +1,21 @@
+crates/cli/src/main.rs
+  s_11ee057106a39b::t_d01d3be4611219 180
+docs/usage.md
+  s_11ee057106a39b::t_586d5290e581aa 124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "258d9c9d3f89c0a67e17de3205f2efab374a905d",
+  "prompts": {},
+  "sessions": {
+    "s_11ee057106a39b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a1f04570-c735-40ad-be5c-28c9d0e0f543",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "gtkatakura <gt.katakura@gmail.com>"
+    }
+  }
+}
