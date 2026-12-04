@@ -177,7 +177,7 @@ enum Action {
     Usage {
         #[arg(
             long,
-            help = "Refresh subscription limits if their cache is at least one minute old"
+            help = "Refresh subscription limits if their cache is at least one minute old (five after a failed request)"
         )]
         refresh: bool,
     },
