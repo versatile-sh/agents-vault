@@ -121,7 +121,7 @@ vvault keepalive        # exit code 1 when an account needs a new sign-in
 vvault list --json
 vvault waybar           # {"text": "37%", "tooltip": "…", "class": "ok|warning|critical"}
 vvault usage            # cached subscription usage, without emails or profile details
-vvault usage --refresh  # request subscription limits if the cache is at least a minute old
+vvault usage --refresh  # request subscription limits if the cache is at least a minute old (five after a failed request)
 ```
 
 ### Omarchy

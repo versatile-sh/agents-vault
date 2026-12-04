@@ -183,6 +183,7 @@ pub fn remove(store: &Store, key: &str, purge: bool) -> Result<(Account, bool)> 
     let _ = crate::machine::apply(store);
     for (kind, extension) in [
         ("limits", "json"),
+        ("probe-failed", "json"),
         ("status", "json"),
         ("status", "lock"),
         ("balance", "json"),
