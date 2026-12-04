@@ -13,6 +13,8 @@ use crate::store::{now, read_json, write_json, Store};
 
 const WEEK_MINUTES: i64 = 10_080;
 const MIN_PROBE_GAP: i64 = 15;
+// Longer than the 60s refresh loops, so a failing probe is not simply retried on every tick.
+const FAILED_PROBE_GAP: i64 = 300;
 
 /// Usage of one rate-limit window, as a 0–100 percentage.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -94,7 +96,11 @@ pub fn read(store: &Store, id: &str) -> Option<Limits> {
 }
 
 fn save(store: &Store, id: &str, limits: &Limits) -> Result<()> {
-    write_json(&store.cache("limits", id, "json")?, limits)
+    write_json(&store.cache("limits", id, "json")?, limits)?;
+    if let Ok(path) = store.cache("probe-failed", id, "json") {
+        let _ = std::fs::remove_file(path);
+    }
+    Ok(())
 }
 
 /// Extracts `rate_limits` from Claude Code status line input and caches it.
@@ -240,13 +246,14 @@ pub fn current(store: &Store, account: &Account, max_age: i64) -> Option<Limits>
 }
 
 /// A failed probe saves no limits, so without this every refresh would run it again.
-/// `max_age` 0 (right after sign-in) always probes.
+/// `max_age` 0 (refresh, right after sign-in) always probes; a clock that went back never blocks.
 fn failed_within(store: &Store, id: &str, max_age: i64) -> bool {
-    store
-        .cache("probe-failed", id, "json")
-        .ok()
-        .and_then(|path| read_json::<i64>(&path))
-        .is_some_and(|at| now() - at < max_age)
+    max_age > 0
+        && store
+            .cache("probe-failed", id, "json")
+            .ok()
+            .and_then(|path| read_json::<i64>(&path))
+            .is_some_and(|at| (0..max_age.max(FAILED_PROBE_GAP)).contains(&(now() - at)))
 }
 
 #[cfg(test)]
@@ -286,11 +293,25 @@ mod tests {
     fn a_recent_failed_probe_waits_for_max_age() {
         let (_guard, store) = store();
         let path = store.cache("probe-failed", ID, "json").unwrap();
-        write_json(&path, &now()).unwrap();
-        assert!(failed_within(&store, ID, 60));
-        assert!(!failed_within(&store, ID, 0));
         write_json(&path, &(now() - 61)).unwrap();
+        assert!(failed_within(&store, ID, 60), "outlives a 60s refresh loop");
+        assert!(
+            !failed_within(&store, ID, 0),
+            "a forced refresh always probes"
+        );
+        write_json(&path, &(now() + 3600)).unwrap();
+        assert!(
+            !failed_within(&store, ID, 60),
+            "a clock that went back never blocks"
+        );
+        write_json(&path, &(now() - FAILED_PROBE_GAP)).unwrap();
         assert!(!failed_within(&store, ID, 60));
+        write_json(&path, &now()).unwrap();
+        save(&store, ID, &Limits::default()).unwrap();
+        assert!(
+            !failed_within(&store, ID, 60),
+            "a success clears the failure"
+        );
     }
 
     #[test]
