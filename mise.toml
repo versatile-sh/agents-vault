@@ -36,6 +36,10 @@ semgrep scan --metrics=off --disable-version-check --error --severity WARNING --
   --baseline-commit "$(git merge-base HEAD origin/main)"
 """
 
+[tasks."pr-body:test"]
+description = "Tests of tools/pr-body-check.sh, the script behind the contributor-gate check"
+run = "tools/pr-body-check.test.sh"
+
 [tasks.check]
 description = "Local merge validation: format, clippy, tests, Semgrep"
-run = [{ task = "lint" }, { task = "test" }, { task = "semgrep" }]
+run = [{ task = "lint" }, { task = "test" }, { task = "pr-body:test" }, { task = "semgrep" }]
