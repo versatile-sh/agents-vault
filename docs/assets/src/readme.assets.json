@@ -13,7 +13,7 @@
     "Linux, macOS, Windows",
     "OS keychain"
   ],
-  "heroLabel": "agents-vault: one ledger for every AI account. Claude Code, Codex and Grok accounts, keys and routers, each signed in on its own.",
+  "heroLabel": "agents-vault: One ledger for every AI account. Claude Code, Codex and Grok accounts, keys and routers, each signed in on its own.",
   "sections": [
     [
       "how",
@@ -151,5 +151,15 @@
         "label": "just in time"
       }
     }
-  ]
+  ],
+  "clay": {
+    "accent": "lime",
+    "scene": "scene-padlock",
+    "lines": [
+      "One ledger for"
+    ],
+    "last": "every AI account.",
+    "say": "Claude Code, Codex and Grok accounts, keys and routers, each signed in on its own."
+  },
+  "look": "clay.mjs"
 }
