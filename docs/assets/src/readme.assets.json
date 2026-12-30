@@ -13,7 +13,7 @@
     "Linux, macOS, Windows",
     "OS keychain"
   ],
-  "heroLabel": "agents-vault: one ledger for every AI account. Claude Code, Codex and Grok accounts, keys and routers, each signed in on its own.",
+  "heroLabel": "agents-vault: One ledger for every AI account. Claude Code, Codex and Grok accounts, keys and routers, each signed in on its own.",
   "sections": [
     [
       "how",
@@ -78,78 +78,127 @@
   ],
   "diagrams": [
     {
-      "slug": "open",
-      "kind": "pipeline",
-      "why": "Opening an account is a fixed chain of steps, and each step is one of the safety rules (no secret in the ledger, identity variables removed, key read last), so a pipeline shows the rules in order.",
-      "label": "How an account is opened. You pick an account in the tray app or run vvault open. vvault reads the ledger, which holds labels, models and folder paths but no secrets. It removes the environment variables that would override the account's identity, then reads the API key from the OS keychain at the last moment and starts the harness (Claude Code, Codex or Grok) in that account's own home folder.",
-      "gap": 56,
-      "cards": [
+      "slug": "system",
+      "kind": "flow",
+      "why": "Every session vvault opens goes through vvault run, which sets the identity before the official CLI starts.",
+      "says": [
+        "Every account opens as ",
+        "only itself."
+      ],
+      "lede": "The tray app and vvault open both start vvault run in a terminal. It sets up that one account, then hands over to the official CLI.",
+      "label": "How an account is opened. A click in the tray app, or vvault open, starts vvault run in a new terminal. vvault run links a shared kit of instructions, if you set one, into an account home it manages, removes inherited variables that would override the identity and, for an API key account, reads the key from the OS keychain at that moment. The ledger holds labels, models and folder paths, never a secret. Then the official CLI, such as Claude Code, Codex or Grok, starts in that account's own home.",
+      "zones": [
         {
-          "title": "pick",
-          "sub": "tray or CLI",
+          "label": "On your machine",
           "rows": [
-            "click an account",
-            "vvault open",
-            [
-              "vvault list",
-              "muted"
-            ]
+            0,
+            3
+          ]
+        }
+      ],
+      "rows": [
+        {
+          "nodes": [
+            {
+              "id": "tray",
+              "icon": "mouse-pointer-click",
+              "title": "Tray app",
+              "sub": "click an account"
+            },
+            {
+              "id": "open",
+              "icon": "terminal",
+              "title": "vvault open",
+              "sub": "name an account in a shell",
+              "code": true,
+              "tone": "strong"
+            }
           ]
         },
         {
-          "title": "read ledger",
-          "sub": "ledger.json",
-          "rows": [
-            "labels, models",
-            "folder paths",
-            [
-              "no secrets",
-              "accent"
-            ]
-          ]
-        },
-        {
-          "title": "clean env",
-          "sub": "before launch",
-          "rows": [
-            "identity vars",
-            "removed",
-            [
-              "no override",
-              "muted"
-            ]
-          ]
-        },
-        {
-          "title": "start",
-          "sub": "own home folder",
-          "rows": [
-            [
-              "key read last",
-              "accent"
+          "bar": {
+            "id": "run",
+            "icon": "key-round",
+            "title": "vvault run",
+            "sub": "builds the session",
+            "notes": [
+              "drops identity variables",
+              "reads API keys only then"
             ],
-            "claude",
-            "codex, grok"
+            "code": true
+          }
+        },
+        {
+          "nodes": [
+            {
+              "id": "ledger",
+              "icon": "book",
+              "title": "ledger.json",
+              "sub": "labels, models, folders, no secrets",
+              "code": true
+            },
+            {
+              "id": "keychain",
+              "icon": "lock",
+              "title": "OS keychain",
+              "sub": "holds the API keys"
+            },
+            {
+              "id": "home",
+              "icon": "folder",
+              "title": "Account home",
+              "sub": "its sign-in and your shared instructions"
+            }
+          ]
+        },
+        {
+          "nodes": [
+            {
+              "id": "cli",
+              "icon": "bot",
+              "title": "Claude Code, Codex, Grok",
+              "sub": "the official CLI signs in and refreshes",
+              "tone": "accent"
+            }
           ]
         }
       ],
-      "arrows": [
+      "edges": [
         {
-          "label": ""
+          "from": "tray",
+          "to": "run"
         },
         {
-          "label": ""
+          "from": "open",
+          "to": "run"
         },
         {
-          "label": ""
+          "from": "run",
+          "to": "ledger"
+        },
+        {
+          "from": "run",
+          "to": "keychain"
+        },
+        {
+          "from": "run",
+          "to": "home"
+        },
+        {
+          "from": "home",
+          "to": "cli"
         }
-      ],
-      "footer": {
-        "title": "keychain",
-        "sub": "OS, API keys",
-        "under": 3,
-        "label": "just in time"
-      }
+      ]
     }
-  ]
+  ],
+  "clay": {
+    "accent": "lime",
+    "scene": "scene-padlock",
+    "lines": [
+      "One ledger for"
+    ],
+    "last": "every AI account.",
+    "say": "Claude Code, Codex and Grok accounts, keys and routers, each signed in on its own."
+  },
+  "look": "clay.mjs"
 }
