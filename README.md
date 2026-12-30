@@ -51,15 +51,19 @@ It runs on your own machine (Linux, macOS and Windows) as a Rust workspace: a co
   <img src="docs/assets/section-how-light.svg" alt="How it works" width="100%">
 </picture>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagram-open-dark.svg">
-  <img src="docs/assets/diagram-open-light.svg" alt="How an account is opened. You pick an account in the tray app or run vvault open. vvault reads the ledger, which holds labels, models and folder paths but no secrets. It removes the environment variables that would override the account&#x27;s identity, then reads the API key from the OS keychain at the last moment and starts the harness (Claude Code, Codex or Grok) in that account&#x27;s own home folder." width="100%">
-</picture>
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/diagram-system-phone-dark.svg">
+    <source media="(max-width: 600px)" srcset="docs/assets/diagram-system-phone-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagram-system-dark.svg">
+    <img src="docs/assets/diagram-system-light.svg" alt="How an account is opened. A click in the tray app, or vvault open, starts vvault run in a new terminal. vvault run links a shared kit of instructions, if you set one, into an account home it manages, removes inherited variables that would override the identity and, for an API key account, reads the key from the OS keychain at that moment. The ledger holds labels, models and folder paths, never a secret. Then the official CLI, such as Claude Code, Codex or Grok, starts in that account&#x27;s own home." width="100%">
+  </picture>
+</p>
 
-1. You pick an account in the tray app or run `vvault open <account>`.
-2. vvault reads the ledger (labels, models and folder paths) and removes variables that would override the identity.
+1. You click an account in the tray app or run `vvault open <account>`, which starts `vvault run` in a new terminal.
+2. `vvault run` reads the ledger (labels, models and folder paths) and links your shared instructions into a managed account home, if you set them up.
 3. For an API key, it reads the key from the OS keychain at that moment and passes it through the environment only.
-4. It starts the harness with that account's own home folder.
+4. It removes variables that would override the identity, then starts Claude Code, Codex or Grok in that account home.
 
 <a id="install"></a>
 
